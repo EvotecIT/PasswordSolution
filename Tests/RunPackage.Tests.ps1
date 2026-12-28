@@ -192,6 +192,17 @@ Describe 'Run package of password notifications' {
         $Json | Should -Not -Match 'Synthetic-Body-Marker'
     }
 
+    It 'Leaves out the whole error when it contains a very short mail password' {
+        $script:MailPassword = 'q7'
+        $Configuration.EmailParameters.Password = 'q7'
+        Start-PasswordSolution @Configuration -RunPackagePath $TestDrive
+
+        $Failed = Get-Table $Packages[0] 'notifications' | Where-Object { $_.recipientName -eq 'failed' }
+        $Failed.result | Should -Be 'Failed'
+        $Failed.error | Should -Be '[removed]'
+        ($Packages[0].Finding | Where-Object { $_.Id -eq 'notification-failed' }).Objects.Reason | Should -Be '[removed]'
+    }
+
     It 'Sends the same messages with and without a run package' {
         $script:Recipients = [System.Collections.Generic.List[string]]::new()
         Mock Send-EmailMessage {
