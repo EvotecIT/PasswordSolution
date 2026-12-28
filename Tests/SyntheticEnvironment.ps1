@@ -6,6 +6,8 @@ function Get-GitHubVersion { param($Cmdlet, $RepositoryOwner, $RepositoryName) '
 function Set-LoggingCapabilities { param($LogPath, $LogMaximum, $ShowTime, $TimeFormat, $ScriptPath) }
 function Remove-EmptyValue {
     param($Hashtable)
+    # The default parameter values of the module are null here, because the tests load its files without the module
+    if ($null -eq $Hashtable) { return }
     foreach ($Key in @($Hashtable.Keys)) { if ($null -eq $Hashtable[$Key] -or "$($Hashtable[$Key])" -eq '') { $Hashtable.Remove($Key) } }
 }
 function EmailBody { param($EmailBody, $Parameter) "Synthetic-Body-Marker for $($Parameter.DisplayName)" }
