@@ -161,7 +161,8 @@
             if ($Problem -eq 'No manager set') {
                 $ManagerKey = "|$($User.Domain)"
             } elseif ($EntraEnabled) {
-                $ManagerIdentifier = $RunData.ManagerIdentifiers[$UserKey]
+                # A manager from a rule is a user principal name, and the one from Entra is an object
+                $ManagerIdentifier = if ($User.ManagerDN -is [string]) { $RunData.Identifiers[$User.ManagerDN] } else { $RunData.ManagerIdentifiers[$UserKey] }
                 $ManagerKey = "$ManagerIdentifier|$ManagerName"
             } else {
                 $ManagerIdentifier = $RunData.Identifiers["$($User.ManagerDN)"]

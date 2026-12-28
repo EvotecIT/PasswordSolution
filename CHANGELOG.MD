@@ -10,6 +10,7 @@
   - Entra managers get an email. Managers who share a display name each get their own accounts, and cloud-only users can be reported to the service desk and security
   - Entra days left are counted in UTC. Dates are shown in local time, as for Active Directory
   - The manager named by `OverwriteManagerProperty` gets the email, instead of nobody or the manager in the `Manager` attribute. The status of that manager is no longer taken from the user before
+  - `OverwriteManagerProperty` of a rule takes effect. The manager it names gets the email for the accounts in that rule. If that manager is disabled or has no valid email address, the account is reported as `ManagerNotCompliant`
   - `ManagerNotCompliant` and `SecurityEscalation` reminders apply only to users that match their OU and group filters
 - Fix `Find-Password` leaving out contacts when an earlier user or contact was filtered out, or when more than one OU was selected
 - Send the security notification without the CSV file, and save the notification history, when that file can't be written

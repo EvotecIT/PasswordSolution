@@ -352,11 +352,13 @@
     # This is to cache users from AD before we start processing them
     # Will be used by Managers and Security notifications when using filtering
     $GlobalManagerCache = [ordered] @{}
+    # Everyone that was read, so rules can find managers by SamAccountName and outside of FilterOrganizationalUnit
+    $DirectoryCache = [ordered] @{}
     if ($Entra.Enabled) {
         # Doesn't support external system replacements
         $CachedUsers = Find-PasswordEntra -AsHashTable -OverwriteEmailProperty $OverwriteEmailProperty -RulesProperties $ExtendedProperties -OverwriteManagerProperty $OverwriteManagerProperty -UsersExternalSystem $UsersExternalSystem -ExternalSystemReplacements $ExternalSystemReplacements -FilterOrganizationalUnit $FilterOrganizationalUnit -CacheManager $GlobalManagerCache -RunData $RunData
     } else {
-        $CachedUsers = Find-Password -AsHashTable -OverwriteEmailProperty $OverwriteEmailProperty -RulesProperties $ExtendedProperties -OverwriteManagerProperty $OverwriteManagerProperty -UsersExternalSystem $UsersExternalSystem -ExternalSystemReplacements $ExternalSystemReplacements -FilterOrganizationalUnit $FilterOrganizationalUnit -CacheManager $GlobalManagerCache -SearchBase $SearchBase -RunData $RunData
+        $CachedUsers = Find-Password -AsHashTable -OverwriteEmailProperty $OverwriteEmailProperty -RulesProperties $ExtendedProperties -OverwriteManagerProperty $OverwriteManagerProperty -UsersExternalSystem $UsersExternalSystem -ExternalSystemReplacements $ExternalSystemReplacements -FilterOrganizationalUnit $FilterOrganizationalUnit -Cache $DirectoryCache -CacheManager $GlobalManagerCache -SearchBase $SearchBase -RunData $RunData
     }
     if (-not $CachedUsers -or $CachedUsers.Count -eq 0) {
         & $SaveRunPackage -Failure 'No users were found with the current filters.'
@@ -371,18 +373,24 @@
     }
     foreach ($Rule in $Rules) {
         $SplatProcessingRule = [ordered] @{
-            Rule                = $Rule
-            Summary             = $Summary
-            CachedUsers         = $CachedUsers
-            AllSkipped          = $AllSkipped
-            Locations           = $Locations
-            Loggin              = $Logging
-            TodayDate           = $TodayDate
-            UsersExternalSystem = $UsersExternalSystem
-            Entra               = $Entra
+            Rule                   = $Rule
+            Summary                = $Summary
+            CachedUsers            = $CachedUsers
+            AllSkipped             = $AllSkipped
+            Locations              = $Locations
+            Loggin                 = $Logging
+            TodayDate              = $TodayDate
+            UsersExternalSystem    = $UsersExternalSystem
+            Entra                  = $Entra
+            DirectoryCache         = $DirectoryCache
+            GlobalManagersCache    = $GlobalManagerCache
+            OverwriteEmailProperty = $OverwriteEmailProperty
         }
         Invoke-PasswordRuleProcessing @SplatProcessingRule
     }
+
+    # Only the rules need it, and it can be large
+    $DirectoryCache = $null
 
     if ($RunData) {
         $RunData.RulesProcessed = $true

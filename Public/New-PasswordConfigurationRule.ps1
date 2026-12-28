@@ -96,6 +96,9 @@
     Overwrite manager property for specific rule. This is used to overwrite the manager of the user in the rule.
     For example, if the user has a manager in the property 'manager' and you want to use the property 'ExtensionAttribute8' instead,
     you can set this parameter to 'ExtensionAttribute8'. The manager will be used for the user in the rule.
+    For Active Directory the property holds the DistinguishedName or SamAccountName of the manager. Use DistinguishedName
+    when several domains have the same SamAccountName. For Entra ID it holds the UserPrincipalName.
+    If it is empty, or no such manager is found, the manager from the Manager property is used.
 
     .PARAMETER OverwriteEmailFromExternalUsers
     Allow to overwrite email from external users for specific rule

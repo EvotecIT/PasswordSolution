@@ -328,6 +328,29 @@ Describe 'Run package of password notifications' {
         (Get-Table $Package 'users' | Where-Object { $_.name -eq 'cloud-due' }).outcome | Should -Be 'Notified'
     }
 
+    It 'Names the Entra manager from the property of a rule when that manager is disabled' {
+        Mock Get-MgDomain { [PSCustomObject] @{ Id = 'example.com'; IsDefault = $true; PasswordValidityPeriodInDays = 90 } }
+        Mock Get-MgUser {
+            foreach ($Name in 'boss', 'service') {
+                [PSCustomObject] @{
+                    DisplayName = $Name; UserPrincipalName = "$Name@example.com"; Mail = "$Name@example.com"; Id = "id-$Name"
+                    AccountEnabled = $Name -ne 'boss'; UserType = 'Member'; lastPasswordChangeDateTime = [datetime]::UtcNow.AddDays(-10)
+                    AssignedLicenses = @(1); employeeId = $(if ($Name -eq 'service') { 'boss@example.com' })
+                    Manager = [PSCustomObject] @{ Id = 'id-other'; AdditionalProperties = @{ displayName = 'other'; mail = 'other@example.com'; userPrincipalName = 'other@example.com'; accountEnabled = $true } }
+                }
+            }
+        }
+        $Configuration.Entra = @{ Enabled = $true }
+        $Configuration.Rules[0].OverwriteManagerProperty = 'employeeId'
+        Start-PasswordSolution @Configuration -RunPackagePath $TestDrive
+
+        $Row = @(Get-Table $Packages[0] 'manager-problems')
+        $Row.Count | Should -Be 1
+        $Row[0].problem | Should -Be 'Manager is disabled'
+        $Row[0].managerName | Should -Be 'boss'
+        $Row[0].entraObjectId | Should -Be 'id-boss'
+    }
+
     It 'Names the right account when a manager notification disables several accounts' {
         $script:Directory += New-SyntheticUser -Name 'due2' -Days 3 -Manager 'CN=boss,OU=Staff,DC=example,DC=com'
         $Configuration.UserSection = @{ Enable = $false }

@@ -826,7 +826,7 @@
             # this allows to extend the object with custom properties requested by user
             # especially custom extensions for use within rules
             foreach ($E in $ExtendedProperties) {
-                $MyUser[$E] = $User.$E
+                $MyUser[$E] = $Contact.$E
             }
             if ($HashtableField -eq 'NetBiosSamAccountName') {
                 # Contacts do not have NetBiosSamAccountName

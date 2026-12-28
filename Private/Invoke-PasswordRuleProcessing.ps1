@@ -9,10 +9,17 @@
         [System.Collections.IDictionary] $Logging,
         [System.Collections.IDictionary] $UsersExternalSystem,
         [DateTime] $TodayDate,
-        [System.Collections.IDictionary] $Entra
+        [System.Collections.IDictionary] $Entra,
+        [System.Collections.IDictionary] $DirectoryCache,
+        [System.Collections.IDictionary] $GlobalManagersCache,
+        [string] $OverwriteEmailProperty
     )
     # Only set when the run is saved as a run package
     $Coverage = $Summary['Coverage']
+    # Users as they were before a rule gave them another manager
+    if (-not $Summary['OriginalUsers']) {
+        $Summary['OriginalUsers'] = @{}
+    }
     # Go for each rule and check if the user is in any of those rules
     if ($Rule.Enable -eq $true) {
         Write-Color -Text "[i]", " Processing rule ", $Rule.Name, ' status: ', $Rule.Enable -Color Yellow, White, Green, White, Green, White, Green, White
@@ -29,7 +36,9 @@
         if ($null -ne $Rule.DisableDays) {
             $Rule.DisableDays = $Rule.DisableDays | ForEach-Object { $_ }
         }
-        foreach ($User in $CachedUsers.Values) {
+        # The keys are copied, because a user is replaced when the rule gives them another manager
+        foreach ($CachedKey in @($CachedUsers.Keys)) {
+            $User = $CachedUsers[$CachedKey]
             if ($Entra.Enabled) {
                 $UserSearchString = $User.UserPrincipalName
             } else {
@@ -209,6 +218,25 @@
                 Add-PasswordRuleCoverage -Coverage $Coverage -UserKey $UserSearchString -Rule $Rule
             }
 
+            # The rule can name another property with the manager, such as an extensionAttribute
+            if ($Rule.OverwriteManagerProperty -or $Summary['OriginalUsers'].Contains($UserSearchString)) {
+                $SplatRuleManager = @{
+                    User                   = $User
+                    UserKey                = $UserSearchString
+                    Rule                   = $Rule
+                    OriginalUsers          = $Summary['OriginalUsers']
+                    CachedUsers            = $CachedUsers
+                    DirectoryCache         = $DirectoryCache
+                    GlobalManagersCache    = $GlobalManagersCache
+                    UsersExternalSystem    = $UsersExternalSystem
+                    OverwriteEmailProperty = $OverwriteEmailProperty
+                    TodayDate              = $TodayDate
+                    Entra                  = $Entra
+                }
+                $User = Set-PasswordRuleManager @SplatRuleManager
+                $CachedUsers[$CachedKey] = $User
+            }
+
             if ($null -eq $User.DaysToExpire) {
                 # This is to track users that our account may not have permissions over
                 if ($Logging.NotifyOnUserDaysToExpireNull) {
@@ -303,29 +331,6 @@
                         }
                         $Summary['Rules'][$Rule.Name][$UserSearchString].User.RuleOptions.Add('User')
                         $Summary['Rules'][$Rule.Name][$UserSearchString].User.RuleName = $Rule.Name
-                    }
-                }
-            }
-
-            # this is to overwrite manager by using extensionAttribute or any other field in AD
-            # it works on SamAccountName, DistinguishedName only
-            if ($Rule.OverwriteManagerProperty) {
-                $NewPropertyWithManager = $Rule.OverwriteManagerProperty
-                if ($NewPropertyWithManager -and $User.$NewPropertyWithManager) {
-                    $NewManager = $CachedUsers[$User.$NewPropertyWithManager]
-                    if ($NewManager -and $NewManager.Mail -like "*@*") {
-                        $User.ManagerEmail = $NewManager.Mail
-                        $User.Manager = $NewManager.DisplayName
-                        $User.ManagerSamAccountName = $NewManager.SamAccountName
-                        $User.ManagerEnabled = $NewManager.Enabled
-                        $User.ManagerLastLogon = $NewManager.LastLogonDate
-                        if ($User.ManagerLastLogon) {
-                            $User.ManagerLastLogonDays = $( - $($User.ManagerLastLogon - $Today).Days)
-                        } else {
-                            $User.ManagerLastLogonDays = $null
-                        }
-                        $User.ManagerType = $NewManager.ObjectClass
-                        $User.ManagerDN = $NewManager.DistinguishedName
                     }
                 }
             }
