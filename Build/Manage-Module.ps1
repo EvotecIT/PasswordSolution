@@ -10,7 +10,7 @@ Invoke-ModuleBuild -ModuleName 'PasswordSolution' -RunMode $RunMode -NoInteracti
     # Usual defaults as per standard module
     $Manifest = [ordered] @{
         # Version number of this module.
-        ModuleVersion        = '2.1.X'
+        ModuleVersion        = '2.2.0'
         # Supported PSEditions
         CompatiblePSEditions = @('Desktop', 'Core')
 
@@ -110,7 +110,7 @@ Invoke-ModuleBuild -ModuleName 'PasswordSolution' -RunMode $RunMode -NoInteracti
 
     New-ConfigurationImportModule -ImportSelf
 
-    New-ConfigurationBuild -Enable:$true -SignModule:(-not $NoSign) -MergeModuleOnBuild -MergeFunctionsFromApprovedModules -CertificateThumbprint '483292C9E317AA13B07BB7A96AE9D1A5ED9E7703'
+    New-ConfigurationBuild -Enable:$true -SignModule:(-not $NoSign) -MergeModuleOnBuild -MergeFunctionsFromApprovedModules -CertificateThumbprint '92E95FB58EFFA6A4A75E77A33CDD6BFE6DD30F1A'
 
     #New-ConfigurationTest -TestsPath "$PSScriptRoot\..\Tests" -Enable
 
@@ -118,6 +118,6 @@ Invoke-ModuleBuild -ModuleName 'PasswordSolution' -RunMode $RunMode -NoInteracti
     New-ConfigurationArtefact -Type Packed -Enable -Path "$PSScriptRoot\..\Artefacts\Packed" -ArtefactName '<ModuleName>.v<ModuleVersion>.zip'
 
     # options for publishing to github/psgallery
-    #New-ConfigurationPublish -Type PowerShellGallery -FilePath 'C:\Support\Important\PowerShellGalleryAPI.txt' -Enabled:$true
-    #New-ConfigurationPublish -Type GitHub -FilePath 'C:\Support\Important\GitHubAPI.txt' -UserName 'EvotecIT' -Enabled:$true
+    New-ConfigurationPublish -Type PowerShellGallery -FilePath 'C:\Support\Important\PowerShellGalleryAPI.txt' -Enabled:($RunMode -eq 'Publish')
+    New-ConfigurationPublish -Type GitHub -FilePath 'C:\Support\Important\GitHubAPI.txt' -UserName 'EvotecIT' -RepositoryName 'PasswordSolution' -Enabled:($RunMode -eq 'Publish')
 } -ExitCode

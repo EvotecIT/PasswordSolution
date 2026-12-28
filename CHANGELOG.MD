@@ -1,6 +1,12 @@
 ﻿# PasswordSolution Release History
 
-## Unreleased
+## 2.2.0 - 2026.12.29
+
+**This update changes who gets email.** I recommend that you run PasswordSolution with `SendToDefaultEmail` first and check the messages with your test recipients.
+
+Some managers who didn't get an email before will now get one, including Entra managers. If you use `OverwriteManagerProperty` on a rule, the manager named by that rule gets the email. Some false reminders stop because the OU and group filters now apply to manager and security reminders. An unusual Entra password policy such as `DisableStrongPassword` no longer stops the whole run.
+
+### What's changed
 - Add `RunPackagePath` to `Start-PasswordSolution`, `New-PasswordConfigurationOption`, `Show-PasswordQuality` and `Find-PasswordQuality`. It saves the data of a run as a package for TestimoX Service. PasswordSolution includes the package writer.
 - Fix the notification history naming the wrong account when one manager message disabled several accounts
 - Keep a copy of a notification history that can't be read, instead of overwriting it
