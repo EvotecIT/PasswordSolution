@@ -43,7 +43,6 @@ Invoke-ModuleBuild -ModuleName 'PasswordSolution' -RunMode $RunMode -NoInteracti
         #"Microsoft.PowerShell.Utility"
         "ActiveDirectory"
     )
-    New-ConfigurationModule -Type ApprovedModule -Name 'PSSharedGoods', 'PSWriteColor', 'Connectimo', 'PSUnifi', 'PSWebToolbox', 'PSMyPassword'
 
     New-ConfigurationModuleSkip -IgnoreModuleName @(
         # Default modules
@@ -109,7 +108,7 @@ Invoke-ModuleBuild -ModuleName 'PasswordSolution' -RunMode $RunMode -NoInteracti
 
     New-ConfigurationImportModule -ImportSelf
 
-    New-ConfigurationBuild -Enable:$true -SignModule:(-not $NoSign) -MergeModuleOnBuild -MergeFunctionsFromApprovedModules -CertificateThumbprint '483292C9E317AA13B07BB7A96AE9D1A5ED9E7703'
+    New-ConfigurationBuild -Enable:$true -SignModule:(-not $NoSign) -MergeModuleOnBuild -CertificateThumbprint '483292C9E317AA13B07BB7A96AE9D1A5ED9E7703'
 
     #New-ConfigurationTest -TestsPath "$PSScriptRoot\..\Tests" -Enable
 
