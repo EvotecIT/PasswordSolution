@@ -11,6 +11,8 @@
         [DateTime] $TodayDate,
         [System.Collections.IDictionary] $Entra
     )
+    # Only set when the run is saved as a run package
+    $Coverage = $Summary['Coverage']
     # Go for each rule and check if the user is in any of those rules
     if ($Rule.Enable -eq $true) {
         Write-Color -Text "[i]", " Processing rule ", $Rule.Name, ' status: ', $Rule.Enable -Color Yellow, White, Green, White, Green, White, Green, White
@@ -48,6 +50,9 @@
                 }
                 # if OU is found we need to exclude the user
                 if ($FoundOU) {
+                    if ($null -ne $Coverage) {
+                        Add-PasswordRuleCoverage -Coverage $Coverage -UserKey $UserSearchString -Rule $Rule -Reason 'organizational unit is used by another rule'
+                    }
                     continue
                 }
             }
@@ -67,6 +72,9 @@
                 }
                 # if OU is found we need to exclude the user
                 if ($FoundOU) {
+                    if ($null -ne $Coverage) {
+                        Add-PasswordRuleCoverage -Coverage $Coverage -UserKey $UserSearchString -Rule $Rule -Reason 'organizational unit is excluded'
+                    }
                     continue
                 }
             }
@@ -84,6 +92,9 @@
                     }
                 }
                 if (-not $FoundOU) {
+                    if ($null -ne $Coverage) {
+                        Add-PasswordRuleCoverage -Coverage $Coverage -UserKey $UserSearchString -Rule $Rule -Reason 'organizational unit is not included'
+                    }
                     continue
                 }
             }
@@ -98,6 +109,9 @@
                 }
                 # If found, we need to skip user
                 if ($FoundGroup) {
+                    if ($null -ne $Coverage) {
+                        Add-PasswordRuleCoverage -Coverage $Coverage -UserKey $UserSearchString -Rule $Rule -Reason 'group is excluded'
+                    }
                     continue
                 }
             }
@@ -111,6 +125,9 @@
                     }
                 }
                 if (-not $FoundGroup) {
+                    if ($null -ne $Coverage) {
+                        Add-PasswordRuleCoverage -Coverage $Coverage -UserKey $UserSearchString -Rule $Rule -Reason 'group is not included'
+                    }
                     continue
                 }
             }
@@ -128,6 +145,9 @@
                     }
                 }
                 if (-not $IncludeName) {
+                    if ($null -ne $Coverage) {
+                        Add-PasswordRuleCoverage -Coverage $Coverage -UserKey $UserSearchString -Rule $Rule -Reason 'name is not included'
+                    }
                     continue
                 }
             }
@@ -145,6 +165,9 @@
                     }
                 }
                 if ($ExcludeName) {
+                    if ($null -ne $Coverage) {
+                        Add-PasswordRuleCoverage -Coverage $Coverage -UserKey $UserSearchString -Rule $Rule -Reason 'name is excluded'
+                    }
                     continue
                 }
             }
@@ -161,6 +184,9 @@
             } elseif ($Rule.IncludeExpiring) {
                 if ($User.PasswordNeverExpires -eq $true) {
                     # we skip those that never expire
+                    if ($null -ne $Coverage) {
+                        Add-PasswordRuleCoverage -Coverage $Coverage -UserKey $UserSearchString -Rule $Rule -Reason 'password never expires'
+                    }
                     continue
                 }
             } elseif ($Rule.IncludePasswordNeverExpires) {
@@ -169,11 +195,18 @@
                     $User.DaysToExpire = $DaysToPasswordExpiry
                 } else {
                     # we skip users who expire
+                    if ($null -ne $Coverage) {
+                        Add-PasswordRuleCoverage -Coverage $Coverage -UserKey $UserSearchString -Rule $Rule -Reason 'password expires'
+                    }
                     continue
                 }
             } else {
                 Write-Color -Text "[i]", " Processing rule ", $Rule.Name, " doesn't include IncludePasswordNeverExpires nor IncludeExpiring so skipping." -Color Yellow, White, Green, White, Green, White, Green, White
                 continue
+            }
+
+            if ($null -ne $Coverage) {
+                Add-PasswordRuleCoverage -Coverage $Coverage -UserKey $UserSearchString -Rule $Rule
             }
 
             if ($null -eq $User.DaysToExpire) {

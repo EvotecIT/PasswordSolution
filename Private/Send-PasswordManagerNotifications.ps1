@@ -83,13 +83,13 @@
                 Write-Color -Text "[i] Sending notifications to managers ", $ManagerUser.DisplayName, " (", $ManagerUser.EmailAddress, ") (SendToDefaultEmail: ", $ManagerSection.SendToDefaultEmail, ")" -Color White, Yellow, White, Yellow, White, Yellow, White, Yellow, White, Yellow
             }
             [Array] $DisabledAccounts = foreach ($ManagedUserDN in $Summary['NotifyManager'][$Manager].ManagerDefault.Keys) {
+                $ManagedUser = $Summary['NotifyManager'][$Manager].ManagerDefault[$ManagedUserDN]
                 $AccountToDisable = [PSCustomObject] @{
                     SamAccountName = $ManagedUser.User.SamAccountName
                     Domain         = $ManagedUser.User.Domain
                     Disabled       = $null
                     Error          = $null
                 }
-                $ManagedUser = $Summary['NotifyManager'][$Manager].ManagerDefault[$ManagedUserDN]
                 if ($ManagedUser.Rule -and $null -ne $ManagedUser.Rule.DisableDays) {
                     $CompareSuccess = $false
                     # We need to check if the user is in the disable days list
@@ -151,7 +151,7 @@
                 }
             }
 
-            [PSCustomObject] @{
+            $DeliveryRecord = [PSCustomObject] @{
                 DisplayName              = $ManagerUser.DisplayName
                 SamAccountName           = $ManagerUser.SamAccountName
                 Domain                   = $ManagerUser.Domain
@@ -173,6 +173,20 @@
                 #ManagerMissingCount      = $ManagedUsersManagerMissing.Count
                 #ManagerMissingEmail      = $ManagedUsersManagerMissingEmail.SamAccountName
                 #ManagerMissingEmailCount = $ManagedUsersManagerMissingEmail.Count
+            }
+            $DeliveryRecord
+            if ($null -ne $Summary['Deliveries']) {
+                $Summary['Deliveries'].Add(@{
+                        RecipientType    = 'Manager'
+                        Record           = $DeliveryRecord
+                        RecipientName    = if ($ManagerUser.DisplayName) { $ManagerUser.DisplayName } else { $Manager }
+                        Template         = if ($Summary['NotifyManager'][$Manager].ManagerDefault.Count -gt 0) { 'Managed accounts' } else { 'Accounts without a usable manager' }
+                        Rule             = @($Summary['NotifyManager'][$Manager]['ManagerDefault'].Values.Rule.Name) + @($Summary['NotifyManager'][$Manager]['ManagerNotCompliant'].Values.Rule.Name) | Sort-Object -Unique
+                        TestRecipient    = $ManagerSection.SendToDefaultEmail -eq $true
+                        DeliveryUnknown  = $EmailResult.DeliveryUnknown
+                        AccountsDisabled = @($DisabledAccounts | Where-Object { $_.Disabled -eq $true }).Count
+                        UserKey          = $ManagerUser.DistinguishedName
+                    })
             }
             if ($ManagerSection.SendCountMaximum -gt 0) {
                 if ($ManagerSection.SendCountMaximum -le $CountManagers) {

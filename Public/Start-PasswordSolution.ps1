@@ -95,6 +95,11 @@
     .PARAMETER SearchPath
     Path to the notification history saved after the run. Required for RetryFailedOnly.
 
+    .PARAMETER RunPackagePath
+    Folder for run packages. Each run saves its data there as one package that TestimoX Service can import: the users
+    in scope, every notification with its result, skipped users and managers that can not be notified. The body of
+    an email is never saved. Overrides the path set with New-PasswordConfigurationOption. Use a folder of its own for these packages.
+
     .PARAMETER RetryFailedOnly
     Re-evaluate current rules and templates for the latest failed user/rule deliveries in SearchPath.
     Successful users, manager/security/admin notifications and account-disable actions are excluded.
@@ -110,6 +115,10 @@
     .EXAMPLE
     Start-PasswordSolution -ConfigurationDSL $Configuration -RetryFailedOnly
     Re-send the failed user notifications recorded in the configuration's SearchPath.
+
+    .EXAMPLE
+    Start-PasswordSolution -ConfigurationDSL $Configuration -RunPackagePath 'C:\RunPackages\PasswordNotifications'
+    Send the notifications and save the data of the run for TestimoX Service.
 
     .NOTES
     General notes
@@ -146,7 +155,8 @@
         [Parameter(ParameterSetName = 'Legacy')][string[]] $FilterOrganizationalUnit,
         [Parameter(ParameterSetName = 'Legacy')][string[]] $SearchBase,
         [switch] $RetryFailedOnly,
-        [switch] $IncludeUnknownDelivery
+        [switch] $IncludeUnknownDelivery,
+        [string] $RunPackagePath
     )
     if ($IncludeUnknownDelivery -and -not $RetryFailedOnly) {
         throw 'IncludeUnknownDelivery requires RetryFailedOnly.'
@@ -198,13 +208,74 @@
         Logging                            = $Logging
         HTMLReports                        = $HTMLReports
         SearchPath                         = $SearchPath
+        RunPackagePath                     = $RunPackagePath
         UsersExternalSystem                = $UsersExternalSystem
         FilterOrganizationalUnit           = $FilterOrganizationalUnit
         SearchBase                         = $SearchBase
         Entra                              = $Entra
     }
+    $RunData = $null
+    $CachedUsers = $null
+    # The run is not wrapped in try and finally on purpose. That would turn errors that only skip one statement into
+    # errors that stop the run, and change who gets an email.
+    $SaveRunPackage = {
+        param([string] $Failure, [string] $Gap)
+        # A retry that fails leaves the package of the original run as the newest one
+        if (-not $RunPackagePath -or ($RetryFailedOnly -and $Failure)) {
+            return
+        }
+        Save-PasswordRunPackage -Path $RunPackagePath -ProviderId 'passwordsolution-notifications' -Package {
+            if (-not $RunData) {
+                $RunData = New-PasswordRunData
+            }
+            if ($Gap) {
+                $RunData.Gaps.Add($Gap)
+            }
+            $Baseline = if ($RetryFailedOnly) {
+                Get-PasswordNotificationBaseline -RunPackagePath $RunPackagePath -SummarySearch $SummarySearch -Today $Today
+            }
+            $Started = if ($Baseline) { $Baseline.Started } else { $TodayDate }
+            $PackageSplat = @{
+                RunData            = $RunData
+                CachedUsers        = $CachedUsers
+                Summary            = $Summary
+                SummarySearch      = if ($SearchPath) { $SummarySearch } else { $null }
+                UserSection        = $UserSection
+                ManagerSection     = $ManagerSection
+                EmailParameters    = $EmailParameters
+                TodayDate          = $TodayDate
+                EntraEnabled       = $Entra.Enabled -eq $true
+                ManagerOverwritten = [bool] $OverwriteManagerProperty
+                Started            = $Started
+                Baseline           = $Baseline
+            }
+            $Content = ConvertTo-PasswordNotificationPackage @PackageSplat
+            $Content['Started'] = $Started
+
+            $WasApplied = $Baseline -and $Baseline.RunMode -eq 'Applied'
+            $SendsToUsers = $UserSection.Enable -and $UserSection.SendToDefaultEmail -ne $true
+            $SendsToManagers = -not $RetryFailedOnly -and $ManagerSection.Enable -and $ManagerSection.SendToDefaultEmail -ne $true
+            $SendsToSecurity = -not $RetryFailedOnly -and $SecuritySection.Enable -and $SecuritySection.SendToDefaultEmail -ne $true
+            $DisableRules = @($Rules | Where-Object { $_.Enable -and $null -ne $_.DisableDays -and -not $_.DisableWhatIf })
+            $DisablesAccounts = -not $RetryFailedOnly -and $DisableRules.Count -gt 0 -and ($UserSection.Enable -or $ManagerSection.Enable)
+            $Content['RunMode'] = if ($WasApplied -or $SendsToUsers -or $SendsToManagers -or $SendsToSecurity -or $DisablesAccounts) { 'Applied' } else { 'PlanAndReport' }
+
+            [Array] $Records = @($SummaryUsersEmails) + @($SummaryManagersEmails) + @($SummaryEscalationEmails) | Where-Object { $_ }
+            if ($Records) {
+                # The ID can be calculated again from the history, which is how a later retry finds this package
+                $Content['RunId'] = Get-PasswordRunIdentifier -When $Today -Record $Records
+            }
+            $Content['State'] = if ($Failure) { 'Failed' } else { 'Completed' }
+            if ($Failure) {
+                $Content['StateReason'] = ConvertTo-PasswordPackageText -Text $Failure -Secret (Get-PasswordMailSecret -EmailParameters $EmailParameters)
+            }
+            $Content
+        }
+    }
+
     $InitialVariables = Set-PasswordConfiguration @SplatPasswordConfiguration
     if (-not $InitialVariables) {
+        & $SaveRunPackage -Failure 'The configuration could not be processed.'
         return
     }
 
@@ -231,6 +302,12 @@
     $Logging = $InitialVariables.Logging
     $HTMLReports = $InitialVariables.HTMLReports
     $SearchPath = $InitialVariables.SearchPath
+    $RunPackagePath = $InitialVariables.RunPackagePath
+    if ($RunPackagePath) {
+        $RunData = New-PasswordRunData
+        $Summary['Coverage'] = @{}
+        $Summary['Deliveries'] = [System.Collections.Generic.List[object]]::new()
+    }
     $UsersExternalSystem = $InitialVariables.UsersExternalSystem
     $FilterOrganizationalUnit = $InitialVariables.FilterOrganizationalUnit
     $SearchBase = $InitialVariables.SearchBase
@@ -251,7 +328,7 @@
         }
     }
 
-    $SummarySearch = Import-SearchInformation -SearchPath $SearchPath
+    $SummarySearch = Import-SearchInformation -SearchPath $SearchPath -RunData $RunData
     $FailedNotifications = @()
     if ($RetryFailedOnly) {
         if (-not $SearchPath -or -not (Test-Path -LiteralPath $SearchPath)) {
@@ -278,16 +355,18 @@
     $GlobalManagerCache = [ordered] @{}
     if ($Entra.Enabled) {
         # Doesn't support external system replacements
-        $CachedUsers = Find-PasswordEntra -AsHashTable -OverwriteEmailProperty $OverwriteEmailProperty -RulesProperties $ExtendedProperties -OverwriteManagerProperty $OverwriteManagerProperty -UsersExternalSystem $UsersExternalSystem -ExternalSystemReplacements $ExternalSystemReplacements -FilterOrganizationalUnit $FilterOrganizationalUnit -CacheManager $GlobalManagerCache
+        $CachedUsers = Find-PasswordEntra -AsHashTable -OverwriteEmailProperty $OverwriteEmailProperty -RulesProperties $ExtendedProperties -OverwriteManagerProperty $OverwriteManagerProperty -UsersExternalSystem $UsersExternalSystem -ExternalSystemReplacements $ExternalSystemReplacements -FilterOrganizationalUnit $FilterOrganizationalUnit -CacheManager $GlobalManagerCache -RunData $RunData
     } else {
-        $CachedUsers = Find-Password -AsHashTable -OverwriteEmailProperty $OverwriteEmailProperty -RulesProperties $ExtendedProperties -OverwriteManagerProperty $OverwriteManagerProperty -UsersExternalSystem $UsersExternalSystem -ExternalSystemReplacements $ExternalSystemReplacements -FilterOrganizationalUnit $FilterOrganizationalUnit -CacheManager $GlobalManagerCache -SearchBase $SearchBase
+        $CachedUsers = Find-Password -AsHashTable -OverwriteEmailProperty $OverwriteEmailProperty -RulesProperties $ExtendedProperties -OverwriteManagerProperty $OverwriteManagerProperty -UsersExternalSystem $UsersExternalSystem -ExternalSystemReplacements $ExternalSystemReplacements -FilterOrganizationalUnit $FilterOrganizationalUnit -CacheManager $GlobalManagerCache -SearchBase $SearchBase -RunData $RunData
     }
     if (-not $CachedUsers -or $CachedUsers.Count -eq 0) {
+        & $SaveRunPackage -Failure 'No users were found with the current filters.'
         Write-Color -Text "[e]", " No users found to be processed by Password Rules according to filtering settings. Terminating" -Color Yellow, White, Red
         return
     }
     Write-Color -Text "[i]", " Found ", $CachedUsers.Count, " users to be processed by Password Rules according to filtering settings" -Color Yellow, White, Green, White, Green, White, Green, White
     if ($Rules.Count -eq 0) {
+        & $SaveRunPackage -Failure 'The configuration has no rules.'
         Write-Color -Text "[e]", " No rules found. Please add some rules to configuration" -Color Yellow, White, Red
         return
     }
@@ -304,6 +383,10 @@
             Entra               = $Entra
         }
         Invoke-PasswordRuleProcessing @SplatProcessingRule
+    }
+
+    if ($RunData) {
+        $RunData.RulesProcessed = $true
     }
 
     if ($RetryFailedOnly) {
@@ -325,6 +408,7 @@
             Write-Warning "Failed notification for $($Unmatched.UserPrincipalName), rule '$($Unmatched.Rule)', is still unresolved because it no longer matches the current selection."
         }
         if ($Summary.Notify.Count -eq 0) {
+            # Nothing is sent, so the package of the original run stays the newest one
             return
         }
     }
@@ -372,7 +456,7 @@
 
     $TimeEnd = Stop-TimeLog -Time $TimeStart -Option OneLiner
 
-    Export-SearchInformation -SearchPath $SearchPath -SummarySearch $SummarySearch -Today $Today -SummaryUsersEmails $SummaryUsersEmails -SummaryManagersEmails $SummaryManagersEmails -SummaryEscalationEmails $SummaryEscalationEmails
+    Export-SearchInformation -SearchPath $SearchPath -SummarySearch $SummarySearch -Today $Today -SummaryUsersEmails $SummaryUsersEmails -SummaryManagersEmails $SummaryManagersEmails -SummaryEscalationEmails $SummaryEscalationEmails -SaveRunPackage $SaveRunPackage
 
     $HtmlAttachments = [System.Collections.Generic.List[string]]::new()
 
@@ -421,8 +505,10 @@
         TimeEnd              = $TimeEnd
         EmailParameters      = $EmailParameters
         HtmlAttachment       = $HtmlAttachments
+        Summary              = $Summary
     }
     if (-not $RetryFailedOnly) {
         Send-PasswordAdminNotifications @AdminSplat
     }
+    & $SaveRunPackage
 }

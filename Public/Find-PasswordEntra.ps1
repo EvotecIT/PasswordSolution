@@ -14,7 +14,8 @@
             Managers = [System.Collections.Generic.List[PSCustomObject]]::new()
             Users    = [System.Collections.Generic.List[PSCustomObject]]::new()
         },
-        [string[]] $FilterOrganizationalUnit
+        [string[]] $FilterOrganizationalUnit,
+        [Parameter(DontShow)][System.Collections.IDictionary] $RunData
     )
 
     $ExternalSystemManagers = [ordered]@{}
@@ -81,12 +82,23 @@
         $PasswordPolicies = Get-MgDomain -ErrorAction Stop
     } catch {
         Write-Color -Text '[-] ', "Couldn't get password policies. Unable to asses. Error: ", $_.Exception.Message -Color Yellow, White, Red
+        if ($RunData) {
+            $RunData.Gaps.Add("The password policy of the tenant could not be read: $($_.Exception.Message)")
+        }
         return
+    }
+    if ($RunData) {
+        foreach ($DefaultDomain in $PasswordPolicies | Where-Object { $_.IsDefault }) {
+            $RunData.Scopes.Add("$($DefaultDomain.Id)")
+        }
     }
     if ($PasswordPolicies) {
         $PasswordPolicies = $PasswordPolicies.PasswordValidityPeriodInDays | Select-Object -First 1
     } else {
         Write-Color -Text '[-] ', "Couldn't get password policies. Unable to asses." -Color Yellow, White, Red
+        if ($RunData) {
+            $RunData.Gaps.Add("The password policy of the tenant could not be read.")
+        }
         return
     }
     if ($PasswordPolicies -eq '2147483647') {
@@ -103,6 +115,9 @@
         $Users = Get-MgUser -All -ErrorAction Stop -Property $Properties -ConsistencyLevel eventual -ExpandProperty Manager | Select-Object -Property $Properties
     } catch {
         Write-Color -Text '[-] ', "Couldn't cache users. Please fix 'Find-PasswordEntra'. Error: ", "$($_.Exception.Message)" -Color Yellow, White, Red
+        if ($RunData) {
+            $RunData.Gaps.Add("Users of the tenant could not be read: $($_.Exception.Message)")
+        }
         return
     }
 
@@ -183,7 +198,7 @@
             $Manager = $null
             $ManagerSamAccountName = $null
             $ManagerDisplayName = $null
-            $ManagerEmail = $nullf
+            $ManagerEmail = $null
             $ManagerStatus = 'Missing'
             $ManagerLastLogonDays = $null
             $ManagerType = $null
@@ -229,6 +244,9 @@
             $DateExpiry = $null
         } else {
             Write-Color -Text '[-] ', "Password policy ($($User.PasswordPolicies)) not supported. We need to investigate what changed" -Color Yellow, White, Red
+            if ($RunData) {
+                $RunData.Gaps.Add("The password policy '$($User.PasswordPolicies)' of a user is not supported, so no users were read.")
+            }
             return
         }
 
@@ -374,6 +392,10 @@
                 CountryCode                          = $CountryCode
                 Type                                 = 'User'
             }
+        }
+        if ($RunData) {
+            $RunData.Identifiers["$($User.UserPrincipalName)"] = "$($User.Id)"
+            $RunData.ManagerIdentifiers["$($User.UserPrincipalName)"] = $User.Manager.Id
         }
         foreach ($Property in $ConditionProperties) {
             $MyUser["$Property"] = $User.$Property

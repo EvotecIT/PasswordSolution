@@ -11,7 +11,8 @@ PasswordSolutionX (the C# successor) lives in a separate repository.
   notification entry point; `New-PasswordConfiguration*` build its configuration.
 - `Private/`: rule processing, notification senders (`Send-Password*`), report
   and search-history helpers.
-- `Tests/`: Pester 5 tests (`NotificationDelivery.Tests.ps1`).
+- `Tests/`: Pester 5 tests: `NotificationDelivery.Tests.ps1` for sending,
+  `RunPackage.Tests.ps1` for the data saved with `RunPackagePath`.
 - `Build/Manage-Module.ps1`: build and docs through PSPublishModule.
 - `Docs/`: generated command help. `Examples/`: usage examples.
 
@@ -41,6 +42,9 @@ build output and ignored.
 - K&R/OTBS braces, 4-space indentation, help inside the function.
 - Mail delivery (retries, server selection and failover, connection reuse)
   belongs in Mailozaurr. This module calls it; don't reimplement delivery here.
+- `Export-RunPackage` in PSSharedGoods writes run packages. This module only
+  prepares the data. Passwords, hashes, paths of password lists and email
+  bodies must never reach a package.
 - DSInternals and Microsoft Graph modules are optional (password quality and
   Entra). Don't add them as required modules.
 - Commit and PR titles use Conventional Commits with Gitmoji:

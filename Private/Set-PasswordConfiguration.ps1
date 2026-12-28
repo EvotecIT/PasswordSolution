@@ -24,6 +24,7 @@
         [Array] $HTMLReports,
         [Array] $Rules,
         [string] $SearchPath,
+        [string] $RunPackagePath,
         [string] $OverwriteEmailProperty,
         [string] $OverwriteManagerProperty,
         [string[]] $FilterOrganizationalUnit,
@@ -46,6 +47,9 @@
                     if ($Configuration.Settings.SearchPath) {
                         $SearchPath = $Configuration.Settings.SearchPath
                     }
+                    if ($Configuration.Settings.RunPackagePath -and -not $RunPackagePath) {
+                        $RunPackagePath = $Configuration.Settings.RunPackagePath
+                    }
                     if ($Configuration.Settings.OverwriteEmailProperty) {
                         $OverwriteEmailProperty = $Configuration.Settings.OverwriteEmailProperty
                     }
@@ -59,7 +63,7 @@
                         $SearchBase = $Configuration.Settings.SearchBase
                     }
                     foreach ($Setting in $Configuration.Settings.Keys) {
-                        if ($Setting -notin 'SearchPath', 'OverwriteEmailProperty', 'OverwriteManagerProperty', 'FilterOrganizationalUnit') {
+                        if ($Setting -notin 'SearchPath', 'RunPackagePath', 'OverwriteEmailProperty', 'OverwriteManagerProperty', 'FilterOrganizationalUnit') {
                             $Logging[$Setting] = $Configuration.Settings[$Setting]
                         }
                     }
@@ -341,6 +345,7 @@
         HTMLReports                        = $HTMLReports
         Rules                              = $Rules
         SearchPath                         = $SearchPath
+        RunPackagePath                     = $RunPackagePath
         OverwriteEmailProperty             = $OverwriteEmailProperty
         OverwriteManagerProperty           = $OverwriteManagerProperty
         Logging                            = $Logging
