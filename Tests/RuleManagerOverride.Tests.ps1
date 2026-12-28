@@ -125,6 +125,26 @@ Describe 'Manager from the property named by a rule' {
         $Mail.To | Should -Be @('service@example.com', 'boss@example.com')
     }
 
+    It 'Uses the address from OverwriteEmailProperty for a manager outside the selected organizational units <Case>' -TestCases @(
+        @{ Case = 'named by a rule'; NamedManager = 'boss'; PlainManager = $null }
+        @{ Case = 'named by a rule and in Manager of another account'; NamedManager = 'boss'; PlainManager = 'CN=boss,OU=Staff,DC=example,DC=com' }
+        @{ Case = 'only in Manager'; NamedManager = $null; PlainManager = 'CN=boss,OU=Staff,DC=example,DC=com' }
+    ) {
+        $Configuration.FilterOrganizationalUnit = @('OU=Services*')
+        $Configuration.OverwriteEmailProperty = 'extensionAttribute5'
+        $Boss = New-SyntheticUser -Name 'boss' -Days 60 -Mail 'raw@example.com'
+        $Boss | Add-Member -NotePropertyName 'extensionAttribute5' -NotePropertyValue 'configured@example.com'
+        # The first account puts the manager in the cache before the rule looks for them
+        $script:Directory = @(
+            $Boss
+            New-ServiceAccount -Name 'plain' -Manager $PlainManager
+            New-ServiceAccount -NamedManager $NamedManager -Manager $null
+        )
+        Start-PasswordSolution @Configuration
+
+        @($Mail | Where-Object { $_.Subject -eq 'Manager' }).To | Should -Be 'configured@example.com'
+    }
+
     It 'Emails a manager who is a contact, and does not report contacts as accounts without a manager' {
         $Dn = 'CN=partner,OU=Staff,DC=example,DC=com'
         $script:Contacts = @([PSCustomObject] @{ DisplayName = 'partner'; Name = 'partner'; Mail = 'partner@example.com'; ObjectClass = 'contact'; DistinguishedName = $Dn })

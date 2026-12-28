@@ -280,10 +280,13 @@ Describe 'Run package of password notifications' {
         Get-Number $Packages[0] 'test-messages' | Should -Be 2
     }
 
-    It 'Does not count earlier test messages as real ones after the switch to real recipients' {
+    It 'Does not count earlier test messages as real ones after the switch to real recipients, <Case> a run package' -TestCases @(
+        @{ Case = 'with'; Package = @{ RunPackagePath = 'synthetic' } }
+        @{ Case = 'without'; Package = @{} }
+    ) {
         $Configuration.UserSection = @{ Enable = $true; SendToDefaultEmail = $true; DefaultEmail = 'test@example.com' }
         $Configuration.ManagerSection = @{ Enable = $true; SendToDefaultEmail = $true; DefaultEmail = 'test@example.com' }
-        Start-PasswordSolution @Configuration -RunPackagePath $TestDrive
+        Start-PasswordSolution @Configuration @Package
         $Saved = Import-Clixml -LiteralPath $HistoryPath
 
         $Day = Get-PasswordNotificationDay -SummarySearch $Saved

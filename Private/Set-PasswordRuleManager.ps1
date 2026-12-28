@@ -34,15 +34,16 @@
             if (-not $NewManager) {
                 # Notifications to managers take the address of managers outside the filter from this cache
                 if (-not $GlobalManagersCache[$ManagerDN]) {
+                    # The same order as in Find-Password, which fills this cache with the managers from the Manager attribute
                     $EmailAddress = $Found.Mail
-                    if ($OverwriteEmailProperty -and $Found.$OverwriteEmailProperty -like '*@*') {
-                        $EmailAddress = $Found.$OverwriteEmailProperty
-                    }
                     if ($UsersExternalSystem.Global -eq $true) {
                         $ExternalUser = $UsersExternalSystem['Users']["$($Found.$($UsersExternalSystem.ActiveDirectoryProperty))"]
                         if ($ExternalUser.$($UsersExternalSystem.EmailProperty) -like '*@*') {
                             $EmailAddress = $ExternalUser.$($UsersExternalSystem.EmailProperty)
                         }
+                    }
+                    if ($OverwriteEmailProperty -and $Found.$OverwriteEmailProperty -like '*@*') {
+                        $EmailAddress = $Found.$OverwriteEmailProperty
                     }
                     $GlobalManagersCache[$ManagerDN] = [PSCustomObject] @{
                         DistinguishedName = $ManagerDN

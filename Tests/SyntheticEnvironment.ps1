@@ -3,7 +3,7 @@ function Write-Color { param($Text, $Color, [switch] $NoConsoleOutput) }
 function Start-TimeLog { Get-Date }
 function Stop-TimeLog { param($Time, $Option) 'Synthetic duration' }
 function Get-GitHubVersion { param($Cmdlet, $RepositoryOwner, $RepositoryName) 'Synthetic version' }
-function Set-LoggingCapabilities { param($LogPath, $LogMaximum, $ShowTime, $TimeFormat, $ScriptPath) }
+function Set-LoggingCapabilities { param($LogPath, $LogMaximum, $ShowTime, $TimeFormat, $ScriptPath, $ParameterPSDefaultParameterValues) }
 function Remove-EmptyValue {
     param($Hashtable)
     # The default parameter values of the module are null here, because the tests load its files without the module

@@ -477,20 +477,6 @@
             $ManagerType = $null
         }
 
-        if ($ManagerDN -and -not $CacheManager[$ManagerDN]) {
-            $CacheManager[$ManagerDN] = [PSCustomObject] @{
-                DistinguishedName = $ManagerDN
-                Domain            = ConvertFrom-DistinguishedName -DistinguishedName $ManagerDN -ToDomainCN
-                DisplayName       = $ManagerDisplayName
-                SamAccountName    = $ManagerSamAccountName
-                EmailAddress      = $ManagerEmail
-                Enabled           = $ManagerEnabled
-                LastLogonDate     = $ManagerLastLogon
-                LastLogonDays     = $ManagerLastLogonDays
-                Type              = $ManagerType
-            }
-        }
-
         if ($OverwriteEmailProperty) {
             # fix this for a user
             $EmailTemp = $User.$OverwriteEmailProperty
@@ -506,6 +492,21 @@
             }
         } else {
             $EmailAddress = $User.EmailAddress
+        }
+
+        # Managers outside of FilterOrganizationalUnit get their messages at this address, so it's saved after the changes above
+        if ($ManagerDN -and -not $CacheManager[$ManagerDN]) {
+            $CacheManager[$ManagerDN] = [PSCustomObject] @{
+                DistinguishedName = $ManagerDN
+                Domain            = ConvertFrom-DistinguishedName -DistinguishedName $ManagerDN -ToDomainCN
+                DisplayName       = $ManagerDisplayName
+                SamAccountName    = $ManagerSamAccountName
+                EmailAddress      = $ManagerEmail
+                Enabled           = $ManagerEnabled
+                LastLogonDate     = $ManagerLastLogon
+                LastLogonDays     = $ManagerLastLogonDays
+                Type              = $ManagerType
+            }
         }
 
         if ($UsersExternalSystem -and $UsersExternalSystem.Global -eq $true) {
