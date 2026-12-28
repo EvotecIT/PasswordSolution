@@ -8,6 +8,7 @@
 - Fix who gets an email:
   - Entra users without a password date no longer get the date and days left of the user before them
   - Entra managers get an email. Managers who share a display name each get their own accounts, and cloud-only users can be reported to the service desk and security
+  - An Entra user with `DisableStrongPassword` in the password policies no longer stops the whole run. That user follows the tenant policy, or never expires if `DisablePasswordExpiration` is set too. A user with an unknown password policy is left out and logged
   - Entra days left are counted in UTC. Dates are shown in local time, as for Active Directory
   - The manager named by `OverwriteManagerProperty` gets the email, instead of nobody or the manager in the `Manager` attribute. The status of that manager is no longer taken from the user before
   - `OverwriteManagerProperty` of a rule takes effect. The manager it names gets the email for the accounts in that rule. If that manager is disabled or has no valid email address, the account is reported as `ManagerNotCompliant`
