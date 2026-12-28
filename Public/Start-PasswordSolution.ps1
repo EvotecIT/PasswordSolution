@@ -456,6 +456,12 @@
 
     $TimeEnd = Stop-TimeLog -Time $TimeStart -Option OneLiner
 
+    if ($RunData) {
+        # Marked in the history too, so later runs don't count test messages as real ones
+        foreach ($Delivery in $Summary['Deliveries'] | Where-Object { $_.TestRecipient }) {
+            $Delivery.Record | Add-Member -NotePropertyName 'TestRecipient' -NotePropertyValue $true -Force
+        }
+    }
     Export-SearchInformation -SearchPath $SearchPath -SummarySearch $SummarySearch -Today $Today -SummaryUsersEmails $SummaryUsersEmails -SummaryManagersEmails $SummaryManagersEmails -SummaryEscalationEmails $SummaryEscalationEmails -SaveRunPackage $SaveRunPackage
 
     $HtmlAttachments = [System.Collections.Generic.List[string]]::new()

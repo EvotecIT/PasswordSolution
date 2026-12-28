@@ -206,6 +206,9 @@
         ConvertTo-PasswordPackageRow -Values $Manager.Values
     })
 
+    # Rows are shown in the order they are written, so what needs attention comes first
+    $ResultOrder = @{ 'Failed' = 0; 'Uncertain' = 1; 'No email address' = 2; 'Sent' = 3 }
+    $SoonestFirst = { if ($_.Contains('daysToExpire')) { $_['daysToExpire'] } else { [int]::MaxValue } }
     $Datasets = [System.Collections.Generic.List[object]]::new()
     # The kind is for Active Directory objects only
     $ObjectKind = if (-not $EntraEnabled) { 'user' }
@@ -216,18 +219,19 @@
     }
     $Datasets.Add(@{
             Key         = 'notifications'
+            Filters     = @('result', 'recipientType', 'retry', 'testRecipient')
             Title       = 'Notifications'
             Description = 'Every message to users, managers, security and administrators with its result. Sent means the mail server accepted it.'
             Columns     = @(
                 @{ Key = 'recipientName'; Label = 'Recipient'; Type = 'Text' }
-                @{ Key = 'time'; Label = 'Time'; Type = 'DateTime' }
                 @{ Key = 'recipientType'; Label = 'Recipient type'; Type = 'Text' }
-                @{ Key = 'sentTo'; Label = 'Sent to'; Type = 'Text' }
-                @{ Key = 'result'; Label = 'Result'; Type = 'Text' }
+                @{ Key = 'result'; Label = 'Result'; Type = 'Text'; Tones = @{ 'Failed' = 'Danger'; 'Uncertain' = 'Warning'; 'No email address' = 'Warning'; 'Sent' = 'Success' } }
                 @{ Key = 'error'; Label = 'Error'; Type = 'Text' }
-                @{ Key = 'rule'; Label = 'Rule'; Type = 'Text' }
-                @{ Key = 'template'; Label = 'Message'; Type = 'Text' }
                 @{ Key = 'daysToExpire'; Label = 'Days left'; Type = 'Number' }
+                @{ Key = 'rule'; Label = 'Rule'; Type = 'Text' }
+                @{ Key = 'sentTo'; Label = 'Sent to'; Type = 'Text' }
+                @{ Key = 'time'; Label = 'Time'; Type = 'DateTime' }
+                @{ Key = 'template'; Label = 'Message'; Type = 'Text' }
                 @{ Key = 'testRecipient'; Label = 'Went to a test recipient'; Type = 'Boolean' }
                 @{ Key = 'retry'; Label = 'Retry of a failed message'; Type = 'Boolean' }
                 @{ Key = 'accountCount'; Label = 'Accounts in the message'; Type = 'Number' }
@@ -242,68 +246,34 @@
                 @{ Key = 'objectGuid'; Label = 'Object GUID'; Type = 'Text' }
                 @{ Key = 'entraObjectId'; Label = 'Entra object ID'; Type = 'Text' }
             )
-            Rows        = $Notifications
-        })
-    $Datasets.Add(@{
-            Key         = 'users'
-            ObjectKind  = $ObjectKind
-            Title       = 'Users'
-            Description = 'Every user in scope with the state of the password and what this run did.'
-            Columns     = @(
-                @{ Key = 'name'; Label = 'Name'; Type = 'Text' }
-                @{ Key = 'userPrincipalName'; Label = 'User principal name'; Type = 'Text' }
-                @{ Key = 'samAccountName'; Label = 'Account name'; Type = 'Text' }
-                @{ Key = 'domain'; Label = 'Domain'; Type = 'Text' }
-                @{ Key = 'enabled'; Label = 'Enabled'; Type = 'Boolean' }
-                @{ Key = 'daysToExpire'; Label = 'Days left'; Type = 'Number' }
-                @{ Key = 'passwordExpires'; Label = 'Password expires'; Type = 'DateTime' }
-                @{ Key = 'passwordExpired'; Label = 'Password expired'; Type = 'Boolean' }
-                @{ Key = 'passwordAgeDays'; Label = 'Password age in days'; Type = 'Number' }
-                @{ Key = 'passwordLastSet'; Label = 'Password last set'; Type = 'DateTime' }
-                @{ Key = 'passwordNeverExpires'; Label = 'Password never expires'; Type = 'Boolean' }
-                @{ Key = 'changeAtNextLogon'; Label = 'Must change password at next logon'; Type = 'Boolean' }
-                @{ Key = 'passwordNotRequired'; Label = 'Password not required'; Type = 'Boolean' }
-                @{ Key = 'hasEmailAddress'; Label = 'Has an email address'; Type = 'Boolean' }
-                @{ Key = 'outcome'; Label = 'This run'; Type = 'Text' }
-                @{ Key = 'rule'; Label = 'Rule'; Type = 'Text' }
-                @{ Key = 'manager'; Label = 'Manager'; Type = 'Text' }
-                @{ Key = 'managerEmail'; Label = 'Manager email'; Type = 'Text' }
-                @{ Key = 'managerStatus'; Label = 'Manager status'; Type = 'Text' }
-                @{ Key = 'lastLogon'; Label = 'Last logon'; Type = 'DateTime' }
-                @{ Key = 'hasMailbox'; Label = 'Has a mailbox'; Type = 'Boolean' }
-                @{ Key = 'userType'; Label = 'User type'; Type = 'Text' }
-                @{ Key = 'synchronized'; Label = 'Synchronized from Active Directory'; Type = 'Boolean' }
-                @{ Key = 'licensed'; Label = 'Licensed'; Type = 'Boolean' }
-                @{ Key = 'organizationalUnit'; Label = 'Organizational unit'; Type = 'Text' }
-                @{ Key = 'country'; Label = 'Country'; Type = 'Text' }
-                $IdentifierColumn
-            )
-            Rows        = $Users.ToArray()
+            Rows        = @($Notifications | Sort-Object -Property { $ResultOrder[$_['result']] }, { $_['time'] }, { $_['recipientType'] }, { $_['recipientName'] })
         })
     $Datasets.Add(@{
             Key         = 'skipped-users'
+            Filters     = @('reason')
             ObjectKind  = $ObjectKind
             Title       = 'Skipped users'
             Description = 'Enabled users who can not be notified or whom no rule covers. Users whose password is not due today are not listed.'
             Columns     = @(
                 @{ Key = 'name'; Label = 'Name'; Type = 'Text' }
-                @{ Key = 'reason'; Label = 'Reason'; Type = 'Text' }
+                @{ Key = 'reason'; Label = 'Reason'; Type = 'Text'; Tones = @{ 'No email address' = 'Warning'; 'No password date' = 'Warning'; 'Not processed' = 'Warning' } }
                 @{ Key = 'detail'; Label = 'Detail'; Type = 'Text' }
                 @{ Key = 'rule'; Label = 'Rule'; Type = 'Text' }
                 @{ Key = 'daysToExpire'; Label = 'Days left'; Type = 'Number' }
+                @{ Key = 'domain'; Label = 'Domain'; Type = 'Text' }
                 @{ Key = 'userPrincipalName'; Label = 'User principal name'; Type = 'Text' }
                 @{ Key = 'samAccountName'; Label = 'Account name'; Type = 'Text' }
-                @{ Key = 'domain'; Label = 'Domain'; Type = 'Text' }
                 $IdentifierColumn
             )
-            Rows        = $Skipped.ToArray()
+            Rows        = @($Skipped | Sort-Object -Property $SoonestFirst, { $_['name'] })
         })
     $Datasets.Add(@{
             Key         = 'manager-problems'
+            Filters     = @('problem')
             Title       = 'Managers that can not be notified'
             Description = 'Managers of enabled accounts with missing or unusable data. Accounts without a manager are counted per domain.'
             Columns     = @(
-                @{ Key = 'problem'; Label = 'Problem'; Type = 'Text' }
+                @{ Key = 'problem'; Label = 'Problem'; Type = 'Text'; Tones = @{ 'No email address' = 'Warning'; 'Email address is not valid' = 'Warning'; 'Manager is disabled' = 'Warning'; 'Manager was not found' = 'Warning' } }
                 @{ Key = 'managerName'; Label = 'Manager'; Type = 'Text' }
                 @{ Key = 'affectedAccounts'; Label = 'Affected accounts'; Type = 'Number' }
                 @{ Key = 'accounts'; Label = 'Accounts'; Type = 'Text' }
@@ -313,11 +283,48 @@
                 @{ Key = 'lastLogonDays'; Label = 'Days since the manager logged on'; Type = 'Number' }
                 $IdentifierColumn
             )
-            Rows        = $ManagerRows
+            Rows        = @($ManagerRows | Sort-Object -Property @{ Expression = { $_['affectedAccounts'] }; Descending = $true }, { $_['problem'] }, { $_['managerName'] })
+        })
+    $Datasets.Add(@{
+            Key         = 'users'
+            Filters     = @('outcome', 'passwordExpired', 'passwordNeverExpires', 'managerStatus')
+            ObjectKind  = $ObjectKind
+            Title       = 'Users'
+            Description = 'Every user in scope with the state of the password and what this run did.'
+            Columns     = @(
+                @{ Key = 'name'; Label = 'Name'; Type = 'Text' }
+                @{ Key = 'outcome'; Label = 'This run'; Type = 'Text'; Tones = @{ 'Failed' = 'Danger'; 'Delivery uncertain' = 'Warning'; 'No email address' = 'Warning'; 'Skipped' = 'Warning'; 'Notified' = 'Success'; 'Sent to a test recipient' = 'Info' } }
+                @{ Key = 'daysToExpire'; Label = 'Days left'; Type = 'Number' }
+                @{ Key = 'passwordExpires'; Label = 'Password expires'; Type = 'DateTime' }
+                @{ Key = 'passwordNeverExpires'; Label = 'Password never expires'; Type = 'Boolean' }
+                @{ Key = 'hasEmailAddress'; Label = 'Has an email address'; Type = 'Boolean' }
+                @{ Key = 'manager'; Label = 'Manager'; Type = 'Text' }
+                @{ Key = 'domain'; Label = 'Domain'; Type = 'Text' }
+                @{ Key = 'userPrincipalName'; Label = 'User principal name'; Type = 'Text' }
+                @{ Key = 'samAccountName'; Label = 'Account name'; Type = 'Text' }
+                @{ Key = 'enabled'; Label = 'Enabled'; Type = 'Boolean' }
+                @{ Key = 'passwordExpired'; Label = 'Password expired'; Type = 'Boolean' }
+                @{ Key = 'passwordAgeDays'; Label = 'Password age in days'; Type = 'Number' }
+                @{ Key = 'passwordLastSet'; Label = 'Password last set'; Type = 'DateTime' }
+                @{ Key = 'changeAtNextLogon'; Label = 'Must change password at next logon'; Type = 'Boolean' }
+                @{ Key = 'passwordNotRequired'; Label = 'Password not required'; Type = 'Boolean' }
+                @{ Key = 'rule'; Label = 'Rule'; Type = 'Text' }
+                @{ Key = 'managerEmail'; Label = 'Manager email'; Type = 'Text' }
+                @{ Key = 'managerStatus'; Label = 'Manager status'; Type = 'Text'; Tones = @{ 'Missing' = 'Warning'; 'No email' = 'Warning'; 'Enabled, bad email' = 'Warning'; 'Disabled' = 'Warning' } }
+                @{ Key = 'lastLogon'; Label = 'Last logon'; Type = 'DateTime' }
+                @{ Key = 'hasMailbox'; Label = 'Has a mailbox'; Type = 'Boolean' }
+                @{ Key = 'userType'; Label = 'User type'; Type = 'Text' }
+                @{ Key = 'synchronized'; Label = 'Synchronized from Active Directory'; Type = 'Boolean' }
+                @{ Key = 'licensed'; Label = 'Licensed'; Type = 'Boolean' }
+                @{ Key = 'organizationalUnit'; Label = 'Organizational unit'; Type = 'Text' }
+                @{ Key = 'country'; Label = 'Country'; Type = 'Text' }
+                $IdentifierColumn
+            )
+            Rows        = @($Users | Sort-Object -Property { $_['enabled'] -eq $false }, $SoonestFirst, { $_['name'] })
         })
     $Days = @()
     if ($SummarySearch) {
-        $Days = @(Get-PasswordNotificationDay -SummarySearch $SummarySearch -TestRecipient $(if ($UserSection.SendToDefaultEmail) { $UserSection.DefaultEmail }))
+        $Days = @(Get-PasswordNotificationDay -SummarySearch $SummarySearch)
         $Datasets.Add(@{
                 Key         = 'notification-days'
                 Title       = 'Notifications per day'
@@ -332,7 +339,7 @@
                     @{ Key = 'securityNotified'; Label = 'Messages to security'; Type = 'Number' }
                     @{ Key = 'otherFailed'; Label = 'Failed messages to managers and security'; Type = 'Number' }
                 )
-                Rows        = @($Days | ForEach-Object { $_.Row })
+                Rows        = @($Days | ForEach-Object { $_.Row } | Sort-Object -Property { $_['day'] } -Descending)
             })
     }
 
@@ -349,10 +356,10 @@
     $FailedUsers = @($Notifications | Where-Object { $_['recipientType'] -eq 'User' -and $_['result'] -eq 'Failed' })
     $UncertainUsers = @($Notifications | Where-Object { $_['recipientType'] -eq 'User' -and $_['result'] -eq 'Uncertain' })
     $FailedOthers = @($Notifications | Where-Object { $_['recipientType'] -ne 'User' -and $_['result'] -ne 'Sent' })
-    $DisabledAccounts = 0
-    foreach ($Item in $Notifications) {
-        if ($Item['accountDisable'] -eq 'Disabled') { $DisabledAccounts++ }
-        if ($Item['accountsDisabled']) { $DisabledAccounts += $Item['accountsDisabled'] }
+    # Messages to a user and to the manager can both disable the same account. A retry disables none
+    $DisabledAccounts = @($Summary['Deliveries'] | ForEach-Object { $_.DisabledAccounts } | Where-Object { $_ } | Sort-Object -Unique).Count
+    if ($Baseline) {
+        $DisabledAccounts += $Baseline.AccountsDisabled
     }
     $Figures = @(
         @{ Key = 'notified'; Label = 'People notified'; Kind = 'Count'; Value = $Count.Notified }
@@ -402,13 +409,8 @@
             @{ Id = 'user-without-manager'; Severity = 'Low'; Title = 'Enabled users without a manager'; Fix = 'Set the manager in the directory.'; Area = 'Directory data'; ObjectCount = $NoManager.Count; Objects = @(ConvertTo-PasswordPackageObject -Row $NoManager) }
         }
     )
-    $Verdict = "$($Count.Notified) people notified, $($Count.Failed) not reached, $($Skipped.Count) skipped."
-    if ($Count.Test) {
-        $Verdict += " Messages for $($Count.Test) people went to a test recipient."
-    }
-    if ($Baseline) {
-        $Verdict += ' Failed messages were sent again.'
-    }
+    $TestNote = if ($Count.Test) { ", $($Count.Test) sent to a test recipient" }
+    $Verdict = "$($Count.Notified) people notified, $($Count.Failed) not reached, $($Skipped.Count) skipped$TestNote."
     @{
         Title   = 'Password notifications'
         Verdict = $Verdict

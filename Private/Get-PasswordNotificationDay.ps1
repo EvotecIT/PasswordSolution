@@ -8,9 +8,7 @@
     #>
     [CmdletBinding()]
     param(
-        [System.Collections.IDictionary] $SummarySearch,
-        # Where test messages go. The history does not mark them, and they reached no user
-        [string] $TestRecipient
+        [System.Collections.IDictionary] $SummarySearch
     )
     $Days = @{}
     foreach ($Collection in @{ EmailSent = 'User'; EmailManagers = 'Manager'; EmailEscalations = 'Security' }.GetEnumerator()) {
@@ -22,9 +20,7 @@
                 if (-not $Record.StatusWhen) {
                     continue
                 }
-                $Row = ConvertTo-PasswordNotificationRow -Record $Record -RecipientType $Collection.Value -Delivery @{
-                    TestRecipient = $Collection.Value -eq 'User' -and $TestRecipient -and $Record.SentTo -contains $TestRecipient
-                }
+                $Row = ConvertTo-PasswordNotificationRow -Record $Record -RecipientType $Collection.Value
                 $Day = $Row['time'].ToString('yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture)
                 if (-not $Days[$Day]) {
                     $Days[$Day] = [System.Collections.Generic.List[object]]::new()

@@ -139,16 +139,21 @@ Describe 'Run package of password notifications' {
         $Package.Gap | Should -Be @('Users of branch.example.com could not be read: The server is not operational')
 
         $Sent = @(Get-Table $Package 'notifications')
-        ($Sent | ForEach-Object { '{0}:{1}:{2}' -f $_.recipientType, $_.recipientName, $_.result }) | Should -Be @(
+        ($Sent | ForEach-Object { '{0}:{1}:{2}' -f $_.recipientType, $_.recipientName, $_.result } | Sort-Object) | Should -Be @(
+            'Administrator:Administrators:Sent', 'Manager:boss:Sent', 'Security:Security team:Sent'
             'User:due:Sent', 'User:failed:Failed', 'User:nomail:No email address'
-            'Manager:boss:Sent', 'Security:Security team:Sent', 'Administrator:Administrators:Sent'
         )
-        $Sent[0].objectGuid | Should -Be "$(($Directory | Where-Object Name -eq 'due').ObjectGUID)"
-        $Sent[3].accounts | Should -Be 'due'
-        $Sent[3].rule | Should -Be 'Staff'
+        # What needs attention comes first
+        $Sent[0, 1].recipientName | Should -Be @('failed', 'nomail')
+        ($Sent | Where-Object { $_.recipientName -eq 'due' }).objectGuid | Should -Be "$(($Directory | Where-Object Name -eq 'due').ObjectGUID)"
+        $ToManager = $Sent | Where-Object { $_.recipientType -eq 'Manager' }
+        $ToManager.accounts | Should -Be 'due'
+        $ToManager.rule | Should -Be 'Staff'
 
         $Users = @(Get-Table $Package 'users')
         $Users.Count | Should -Be 9
+        $Users[0].name | Should -Be 'expired'
+        $Users[-1].name | Should -Be 'left'
         $Outcome = @{}
         $Users | ForEach-Object { $Outcome[$_.name] = $_.outcome }
         $Outcome['due'] | Should -Be 'Notified'
@@ -233,6 +238,7 @@ Describe 'Run package of password notifications' {
                 $script:Packages.Add([PSCustomObject] @{ RunId = $RunId; State = $State; RunMode = $RunMode; Started = $Started; Figure = $Figure; Dataset = $Dataset })
                 $Folder = Join-Path $Path "$ProviderId-$RunId"
                 $null = New-Item -ItemType Directory -Path "$Folder/data" -Force
+                @{ figures = @($Figure | ForEach-Object { @{ key = $_.Key; value = $_.Value } }) } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath "$Folder/findings.json" -Encoding UTF8
                 @{ startedUtc = $Started.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'"); runMode = $RunMode } | ConvertTo-Json | Set-Content -LiteralPath "$Folder/package.json" -Encoding UTF8
                 foreach ($Table in $Dataset) {
                     $Rows = @(foreach ($Row in $Table.Rows) {
@@ -310,6 +316,18 @@ Describe 'Run package of password notifications' {
         Get-Number $Packages[0] 'test-messages' | Should -Be 2
     }
 
+    It 'Does not count earlier test messages as real ones after the switch to real recipients' {
+        $Configuration.UserSection = @{ Enable = $true; SendToDefaultEmail = $true; DefaultEmail = 'test@example.com' }
+        $Configuration.ManagerSection = @{ Enable = $true; SendToDefaultEmail = $true; DefaultEmail = 'test@example.com' }
+        Start-PasswordSolution @Configuration -RunPackagePath $TestDrive
+        $Saved = Import-Clixml -LiteralPath $HistoryPath
+
+        $Day = Get-PasswordNotificationDay -SummarySearch $Saved
+        $Day.Row['notified'] | Should -Be 0
+        $Day.Row['managersNotified'] | Should -Be 0
+        $Day.Row['securityNotified'] | Should -Be 1
+    }
+
     It 'Takes the folder from the configuration and reports a run without users as failed' {
         $script:Directory = @()
         Start-PasswordSolution -ConfigurationDSL {
@@ -340,7 +358,7 @@ Describe 'Run package of password notifications' {
 
         $Package = $Packages[0]
         $Package.Scope | Should -Be 'example.com'
-        (Get-Table $Package 'notifications')[0].entraObjectId | Should -Be '11111111-2222-3333-4444-555555555555'
+        (Get-Table $Package 'notifications' | Where-Object { $_.recipientType -eq 'User' }).entraObjectId | Should -Be '11111111-2222-3333-4444-555555555555'
         @(Get-Table $Package 'users').entraObjectId | Should -Contain '11111111-2222-3333-4444-666666666666'
         Get-Number $Package 'notified' | Should -Be 1
         (Get-Table $Package 'users' | Where-Object { $_.name -eq 'cloud-due' }).outcome | Should -Be 'Notified'
@@ -357,6 +375,19 @@ Describe 'Run package of password notifications' {
         $Saved = Import-Clixml -LiteralPath $HistoryPath
         @($Saved.EmailManagers.Values)[0].DisabledAccounts | Should -Be @('due', 'due2')
         Get-Number $Packages[0] 'accounts-disabled' | Should -Be 2
+    }
+
+    It 'Counts an account once when the messages to the user and the manager both disable it' {
+        $Configuration.Rules[0].DisableDays = @(3)
+        $Configuration.Rules[0].DisableType = 'in'
+        Mock Disable-ADAccount {}
+        Start-PasswordSolution @Configuration -RunPackagePath $TestDrive
+
+        $Rows = Get-Table $Packages[0] 'notifications'
+        ($Rows | Where-Object { $_.recipientName -eq 'due' }).accountDisable | Should -Be 'Disabled'
+        ($Rows | Where-Object { $_.recipientName -eq 'boss' }).accountsDisabled | Should -Be 1
+        # due, failed and nomail
+        Get-Number $Packages[0] 'accounts-disabled' | Should -Be 3
     }
 
     It 'Keeps a copy of a history file it can not read' {
@@ -406,7 +437,7 @@ Describe 'Run package of password quality' {
         }
     }
 
-    It 'Saves problems and shared passwords, and counts disabled accounts separately' {
+    It 'Saves problems and shared passwords, and counts only enabled accounts' {
         $Users = Find-PasswordQuality -WeakPasswords $Weak -RunPackagePath $TestDrive
 
         $Users.Count | Should -Be 5
@@ -427,7 +458,10 @@ Describe 'Run package of password quality' {
         $Groups.members | Should -Be @(3, 2)
         $Groups[0].disabledMembers | Should -Be 1
         Get-Number $Package 'weak-password' | Should -Be 1
-        Get-Number $Package 'weak-password-disabled' | Should -Be 1
+        # Accounts with the most problems first, disabled accounts last
+        $Order = @(Get-Table $Package 'password-quality').name
+        $Order[0] | Should -BeIn 'alice', 'bob', 'dave'
+        $Order[-1] | Should -Be 'carol'
         Get-Number $Package 'password-never-expires' | Should -Be 1
         ($Package.Finding | Where-Object { $_.Id -eq 'weak-password' }).Objects.Name | Should -Be 'alice'
     }

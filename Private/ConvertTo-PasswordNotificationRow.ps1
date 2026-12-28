@@ -60,7 +60,7 @@
             rule              = if ($Delivery.Rule) { Join-PasswordPackageList -Value $Delivery.Rule } else { "$($Record.Rule)" }
             template          = $Template
             daysToExpire      = $Record.DaysToExpire
-            testRecipient     = $Delivery.TestRecipient
+            testRecipient     = if ($null -ne $Delivery.TestRecipient) { $Delivery.TestRecipient } else { $Record.TestRecipient }
             retry             = $Delivery.Retry
             accountCount      = if ($RecipientType -in 'Manager', 'Security') { $Accounts.Count } else { $null }
             accounts          = Join-PasswordPackageList -Value $Accounts
