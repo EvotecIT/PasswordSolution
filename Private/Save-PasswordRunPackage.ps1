@@ -12,7 +12,7 @@
     )
     try {
         if (-not (Get-Command -Name 'Export-RunPackage' -ErrorAction SilentlyContinue)) {
-            throw 'Export-RunPackage is not available. Update the PSSharedGoods module.'
+            throw 'The package writer is missing from PasswordSolution. Reinstall PasswordSolution before the next run.'
         }
         $Content = & $Package
         $Version = $MyInvocation.MyCommand.Module.Version

@@ -100,7 +100,7 @@ Show-PasswordQuality -FilePath 'C:\Temp\PasswordQuality.html' -Online -WeakPassw
 - With `SearchPath`, trends start with the days already in that file.
 - `-RetryFailedOnly` saves the complete result of the original run again, with the retried messages in place of the failed ones. It needs the original package in the same folder. Without it, the messages are still sent and a warning says that no package was saved.
 - When a package can't be saved, a warning gives the reason. The emails are already sent then, so don't run the notifications again.
-- The option needs a PSSharedGoods version that has `Export-RunPackage`.
+- PasswordSolution includes the package writer. No separate installation of PSSharedGoods is needed.
 
 See [Example-RunPackages.ps1](Examples/Example-RunPackages.ps1) for both.
 
