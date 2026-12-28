@@ -245,7 +245,6 @@
                 EmailParameters    = $EmailParameters
                 TodayDate          = $TodayDate
                 EntraEnabled       = $Entra.Enabled -eq $true
-                ManagerOverwritten = [bool] $OverwriteManagerProperty
                 Started            = $Started
                 Baseline           = $Baseline
             }

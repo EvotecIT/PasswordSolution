@@ -500,11 +500,9 @@
                 $EmailAddress = $User.EmailAddress
             }
             # Fix this for manager as well
-            if ($Cache["$($User.Manager)"]) {
-                if ($Cache["$($User.Manager)"].$OverwriteEmailProperty -like '*@*') {
-                    # $UserManager.Mail = $UserManager.$OverwriteEmailProperty
-                    $ManagerEmail = $Cache["$($User.Manager)"].$OverwriteEmailProperty
-                }
+            $ManagerObject = if ($ManagerSpecial) { $ManagerSpecial } else { $Cache["$($User.Manager)"] }
+            if ($ManagerObject.$OverwriteEmailProperty -like '*@*') {
+                $ManagerEmail = $ManagerObject.$OverwriteEmailProperty
             }
         } else {
             $EmailAddress = $User.EmailAddress
@@ -544,7 +542,7 @@
         }
 
         # Since we fixed manager above, we now check for status
-        if ($User.Manager) {
+        if ($ManagerSpecial -or $User.Manager) {
             if ($ManagerEnabled -and $ManagerEmail) {
                 if ((Test-EmailAddress -EmailAddress $ManagerEmail).IsValid -eq $true) {
                     $ManagerStatus = 'Enabled'
@@ -553,7 +551,7 @@
                 }
             } elseif ($ManagerEnabled) {
                 $ManagerStatus = 'No email'
-            } elseif ($Cache[$User.Manager].ObjectClass -eq 'Contact') {
+            } elseif ($ManagerType -eq 'Contact') {
                 $ManagerStatus = 'Enabled' # we need to treat it as always enabled
             } else {
                 $ManagerStatus = 'Disabled'
@@ -659,7 +657,7 @@
                 OrganizationalUnit    = $OUPath
                 MemberOf              = $User.MemberOf
                 DistinguishedName     = $User.DistinguishedName
-                ManagerDN             = $User.Manager
+                ManagerDN             = if ($ManagerSpecial) { $ManagerSpecial.DistinguishedName } else { $User.Manager }
                 Country               = $Country
                 CountryCode           = $CountryCode
                 Type                  = 'User'
@@ -701,7 +699,7 @@
                 OrganizationalUnit    = ConvertFrom-DistinguishedName -DistinguishedName $User.DistinguishedName -ToOrganizationalUnit
                 MemberOf              = $User.MemberOf
                 DistinguishedName     = $User.DistinguishedName
-                ManagerDN             = $User.Manager
+                ManagerDN             = if ($ManagerSpecial) { $ManagerSpecial.DistinguishedName } else { $User.Manager }
                 Country               = $Country
                 CountryCode           = $CountryCode
                 Type                  = 'User'
@@ -767,16 +765,16 @@
         $CountContacts = 0
         foreach ($Contact in $Contacts) {
             $CountContacts++
+            $SkipUser = $false
 
             $OUPath = ConvertFrom-DistinguishedName -DistinguishedName $Contact.DistinguishedName -ToOrganizationalUnit
             # Allow filtering to prevent huge time processing for huge domains when only some users are needed
             foreach ($OU in $FilterOrganizationalUnit) {
-                if ($null -eq $OUPath) {
-                    $SkipUser = $true
+                if ($null -ne $OUPath -and $OUPath -like "$OU") {
+                    $SkipUser = $false
                     break
-                } elseif ($OUPath -notlike "$OU") {
+                } else {
                     $SkipUser = $true
-                    break
                 }
             }
             if ($SkipUser) {
