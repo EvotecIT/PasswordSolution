@@ -255,7 +255,7 @@ Accept wildcard characters: False
 ### -RunPackagePath
 Folder for run packages. Each run saves its data there as one package that TestimoX Service can import: the users
 in scope, every notification with its result, skipped users and managers that can not be notified. The body of
-an email is never saved. Overrides the path set with New-PasswordConfigurationOption. Use a folder of its own for these packages.
+an email is never saved. Overrides the path set with New-PasswordConfigurationOption. Password quality can use the same folder.
 
 ```yaml
 Type: String

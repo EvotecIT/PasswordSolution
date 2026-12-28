@@ -67,7 +67,7 @@
     .PARAMETER RunPackagePath
     Folder for run packages. The result is saved there as one package that TestimoX Service can import: accounts with
     their password problems, and groups of accounts that share a password. Passwords, hashes, matched list entries
-    and paths to password lists are never saved. Use a folder of its own, not the one for notifications.
+    and paths to password lists are never saved. Notifications can use the same folder.
 
     .EXAMPLE
     Show-PasswordQuality -FilePath $PSScriptRoot\Reporting\PasswordQuality.html -Online -WeakPasswords "Test1", "Test2", "Test3" -Verbose
