@@ -185,6 +185,7 @@
                         TestRecipient    = $ManagerSection.SendToDefaultEmail -eq $true
                         DeliveryUnknown  = $EmailResult.DeliveryUnknown
                         AccountsDisabled = @($DisabledAccounts | Where-Object { $_.Disabled -eq $true }).Count
+                        DisabledAccounts = @($DisabledAccounts | Where-Object { $_.Disabled -eq $true } | ForEach-Object { "$($_.Domain)\$($_.SamAccountName)" })
                         UserKey          = $ManagerUser.DistinguishedName
                     })
             }

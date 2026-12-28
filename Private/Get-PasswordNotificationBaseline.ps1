@@ -51,10 +51,11 @@
         }
     }
     @{
-        Started       = & $ToDate $Package.startedUtc
-        RunMode       = $Package.runMode
-        Outcomes      = $Outcomes
-        Notifications = @(foreach ($Item in (& $Read 'data/notifications.json').rows) {
+        Started          = & $ToDate $Package.startedUtc
+        RunMode          = $Package.runMode
+        Outcomes         = $Outcomes
+        AccountsDisabled = [int] ((& $Read 'findings.json').figures | Where-Object { $_.key -eq 'accounts-disabled' }).value
+        Notifications    = @(foreach ($Item in (& $Read 'data/notifications.json').rows) {
                 $Row = [ordered] @{}
                 foreach ($Property in $Item.PSObject.Properties) {
                     $Row[$Property.Name] = if ($Property.Name -eq 'time') { & $ToDate $Property.Value } else { $Property.Value }

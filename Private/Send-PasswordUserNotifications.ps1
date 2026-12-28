@@ -173,12 +173,13 @@
             $DeliveryRecord
             if ($null -ne $Summary['Deliveries']) {
                 $Summary['Deliveries'].Add(@{
-                        RecipientType = 'User'
-                        Record        = $DeliveryRecord
-                        RecipientName = $User.DisplayName
-                        Template      = if ($User.DaysToExpire -ge 0) { 'Before expiry' } else { 'After expiry' }
-                        TestRecipient = $UserSection.SendToDefaultEmail -eq $true
-                        UserKey       = $NotifyKey
+                        RecipientType    = 'User'
+                        Record           = $DeliveryRecord
+                        RecipientName    = $User.DisplayName
+                        Template         = if ($User.DaysToExpire -ge 0) { 'Before expiry' } else { 'After expiry' }
+                        TestRecipient    = $UserSection.SendToDefaultEmail -eq $true
+                        UserKey          = $NotifyKey
+                        DisabledAccounts = if ($Disabled) { "$($User.Domain)\$($User.SamAccountName)" }
                     })
             }
             if ($EmailResult.Status -ne $true) {

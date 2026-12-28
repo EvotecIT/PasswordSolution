@@ -23,6 +23,5 @@
             [System.Net.NetworkCredential]::new('', $Value).Password
         }
     }
-    # A shorter value would remove parts of ordinary words
-    $Secrets | Where-Object { $_.Length -ge 4 } | Sort-Object -Property Length -Descending
+    $Secrets | Where-Object { $_ } | Sort-Object -Property Length -Descending
 }

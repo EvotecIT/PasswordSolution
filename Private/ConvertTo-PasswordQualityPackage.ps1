@@ -64,10 +64,8 @@
     }
 
     $Flagged = @{}
-    $Counts = @{}
     foreach ($Problem in $Problems) {
         $Flagged[$Problem.Key] = [System.Collections.Generic.List[object]]::new()
-        $Counts["$($Problem.Key)-disabled"] = 0
     }
     $EnabledCount = 0
     $DisabledCount = 0
@@ -120,8 +118,6 @@
         foreach ($Problem in $Found) {
             if ($Enabled) {
                 $Flagged[$Problem.Key].Add($Row)
-            } else {
-                $Counts["$($Problem.Key)-disabled"]++
             }
         }
         $Row
@@ -139,9 +135,6 @@
         }
         @{ Key = 'users-enabled'; Label = 'Enabled accounts checked'; Kind = 'Count'; Value = $EnabledCount }
         @{ Key = 'users-disabled'; Label = 'Disabled accounts checked'; Kind = 'Count'; Value = $DisabledCount }
-        foreach ($Problem in $Reported) {
-            @{ Key = "$($Problem.Key)-disabled"; Label = "$($Problem.Label) (disabled accounts)"; Kind = 'Count'; Value = $Counts["$($Problem.Key)-disabled"] }
-        }
     )
     $Findings = foreach ($Problem in $Reported) {
         $Affected = $Flagged[$Problem.Key]
@@ -180,21 +173,22 @@
         Dataset = @(
             @{
                 Key         = 'password-quality'
+                Filters     = @('weakPassword', 'emptyPassword', 'sharedPassword', 'clearTextPassword', 'lmHashStored', 'preAuthNotRequired', 'desEncryptionOnly', 'kerberoastable', 'aesKeysMissing', 'delegatableAdmins', 'smartCardUsersWithPassword', 'passwordNotRequired')
                 ObjectKind  = 'user'
                 Title       = 'Password quality'
                 Description = 'Every account with its password problems. A problem that was not checked is left empty.'
                 Columns     = @(
                     @{ Key = 'name'; Label = 'Name'; Type = 'Text' }
-                    @{ Key = 'samAccountName'; Label = 'Account name'; Type = 'Text' }
                     @{ Key = 'domain'; Label = 'Domain'; Type = 'Text' }
                     @{ Key = 'enabled'; Label = 'Enabled'; Type = 'Boolean' }
                     @{ Key = 'problems'; Label = 'Problems'; Type = 'Number' }
                     @{ Key = 'weakPassword'; Label = 'Weak password'; Type = 'Boolean' }
                     @{ Key = 'emptyPassword'; Label = 'Empty password'; Type = 'Boolean' }
                     @{ Key = 'sharedPassword'; Label = 'Shared password'; Type = 'Boolean' }
+                    @{ Key = 'clearTextPassword'; Label = 'Reversible encryption'; Type = 'Boolean' }
+                    @{ Key = 'samAccountName'; Label = 'Account name'; Type = 'Text' }
                     @{ Key = 'sharedPasswordGroup'; Label = 'Shared password group'; Type = 'Text' }
                     @{ Key = 'sharedPasswordMembers'; Label = 'Accounts in the group'; Type = 'Number' }
-                    @{ Key = 'clearTextPassword'; Label = 'Reversible encryption'; Type = 'Boolean' }
                     @{ Key = 'lmHashStored'; Label = 'LM hash stored'; Type = 'Boolean' }
                     @{ Key = 'passwordNotRequired'; Label = 'Password not required'; Type = 'Boolean' }
                     @{ Key = 'passwordNeverExpires'; Label = 'Password never expires'; Type = 'Boolean' }
@@ -213,7 +207,7 @@
                     @{ Key = 'country'; Label = 'Country'; Type = 'Text' }
                     @{ Key = 'objectGuid'; Label = 'Object GUID'; Type = 'Text' }
                 )
-                Rows        = $Rows
+                Rows        = @($Rows | Sort-Object -Property { $_['enabled'] -ne $true }, @{ Expression = { $_['problems'] }; Descending = $true }, { $_['name'] })
             }
             @{
                 Key         = 'shared-passwords'

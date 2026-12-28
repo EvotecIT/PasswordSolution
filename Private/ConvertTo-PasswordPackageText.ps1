@@ -14,9 +14,14 @@
         [int] $Limit = 4000
     )
     foreach ($Value in $Secret) {
-        if ($Value) {
-            $Text = $Text.Replace($Value, '[removed]')
+        if (-not $Value) {
+            continue
         }
+        if ($Value.Length -lt 4 -and $Text.Contains($Value)) {
+            # Removing only parts of words would still show what the short secret is
+            return '[removed]'
+        }
+        $Text = $Text.Replace($Value, '[removed]')
     }
     if ($Text.Length -ge 32) {
         $Text = [regex]::Replace($Text, '(?<![0-9A-Fa-f])[0-9A-Fa-f]{32}(?![0-9A-Fa-f])', '[removed]')
