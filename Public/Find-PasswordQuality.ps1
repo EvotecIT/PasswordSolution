@@ -36,6 +36,11 @@
     .PARAMETER Replacements
     Ability to provide replacements for properties to be used in the output
 
+    .PARAMETER RunPackagePath
+    Folder for run packages. The result is saved there as one package that TestimoX Service can import: accounts with
+    their password problems, and groups of accounts that share a password. Passwords, hashes, matched list entries
+    and paths to password lists are never saved. Notifications can use the same folder.
+
     .EXAMPLE
     Find-PasswordQuality -WeakPasswords "Test1", "Test2", "Test3"
 
@@ -56,6 +61,11 @@
     $Users = Find-PasswordQuality -Replacements $Replacements
     $Users | Format-Table
 
+    .EXAMPLE
+    Find-PasswordQuality -WeakPasswordsHashesSortedFile 'C:\Passwords\Hashes.txt' -RunPackagePath 'C:\RunPackages\PasswordQuality' | Out-Null
+
+    Saves the result as a run package, without an HTML report.
+
     .NOTES
     General notes
     #>
@@ -71,8 +81,33 @@
         [string[]] $ExcludeDomains,
         [alias('Domain', 'Domains')][string[]] $IncludeDomains,
         [System.Collections.IDictionary] $ExtendedForestInformation,
-        [System.Collections.IDictionary[]] $Replacements
+        [System.Collections.IDictionary[]] $Replacements,
+        [string] $RunPackagePath
     )
+
+    $RunStarted = Get-Date
+    $RunData = $null
+    $OutputUsers = $null
+    if ($RunPackagePath) {
+        $RunData = New-PasswordRunData
+        $RunData.WeakPasswordsChecked = [bool] ($WeakPasswords -or $WeakPasswordsFilePath -or $WeakPasswordsHashesFile -or $WeakPasswordsHashesSortedFile)
+    }
+    $SaveRunPackage = {
+        param([string] $Failure)
+        if (-not $RunPackagePath) {
+            return
+        }
+        Save-PasswordRunPackage -Path $RunPackagePath -ProviderId 'passwordsolution-quality' -Package {
+            $Content = ConvertTo-PasswordQualityPackage -RunData $RunData -User $OutputUsers
+            $Content['Started'] = $RunStarted
+            $Content['RunMode'] = 'PlanAndReport'
+            $Content['State'] = if ($Failure) { 'Failed' } else { 'Completed' }
+            if ($Failure) {
+                $Content['StateReason'] = $Failure
+            }
+            $Content
+        }
+    }
 
     $PropertiesToAdd = @(
         'ClearTextPassword'
@@ -95,6 +130,7 @@
             Write-Color -Text "[i] ", "Weak password hashes available to read  from ", $WeakPasswordsHashesFile -Color Yellow, Gray, White, Yellow, White, Yellow, White
             $WeakPasswordHashesStats = Get-FileInformation -File $WeakPasswordsHashesFile
         } else {
+            & $SaveRunPackage -Failure 'A list of weak passwords was not found.'
             Write-Color -Text "[e] ", "Weak password hashes file not found at ", $WeakPasswordsHashesFile -Color Red, Yellow, White, Yellow, Red
             return
         }
@@ -104,6 +140,7 @@
             Write-Color -Text "[i] ", "Weak passwords hashes (sorted) available to read from ", $WeakPasswordsHashesSortedFile -Color Yellow, Gray, White, Yellow, White, Yellow, White
             $WeakPasswordHashesSortedStats = Get-FileInformation -File $WeakPasswordsHashesSortedFile
         } else {
+            & $SaveRunPackage -Failure 'A list of weak passwords was not found.'
             Write-Color -Text "[e] ", "Weak passwords hashes (sorted) file not found at ", $WeakPasswordsHashesSortedFile -Color Red, Yellow, White, Yellow, Red
             return
         }
@@ -113,16 +150,18 @@
             Write-Color -Text "[i] ", "Weak passwords available to read from ", $WeakPasswordsFilePath -Color Yellow, Gray, White, Yellow, White, Yellow, White
             $WeakPasswordsStats = Get-FileInformation -File $WeakPasswordsFilePath
         } else {
+            & $SaveRunPackage -Failure 'A list of weak passwords was not found.'
             Write-Color -Text "[e] ", "Weak passwords file not found at ", $WeakPasswordsFilePath -Color Red, Yellow, White, Yellow, Red
             return
         }
     }
     $ModuleExists = Get-Command -Module DSInternals -ErrorAction SilentlyContinue
     if (-not $ModuleExists) {
+        & $SaveRunPackage -Failure 'The DSInternals module is not installed.'
         Write-Color -Text "[e] ", "DSInternals module is not installed. Please install it using Install-Module DSInternals -Verbose" -Color Yellow, Red
         return
     }
-    $AllUsers = Find-Password -AsHashTable -HashtableField NetBiosSamAccountName -ReturnObjectsType Users -AsHashTableObject -AddEmptyProperties $PropertiesToAdd -Forest $Forest -IncludeDomains $IncludeDomains -ExcludeDomains $ExcludeDomains -Replacements $Replacements
+    $AllUsers = Find-Password -AsHashTable -HashtableField NetBiosSamAccountName -ReturnObjectsType Users -AsHashTableObject -AddEmptyProperties $PropertiesToAdd -Forest $Forest -IncludeDomains $IncludeDomains -ExcludeDomains $ExcludeDomains -Replacements $Replacements -RunData $RunData
 
     Write-Color -Text "[i] ", "Discovering forest information" -Color Yellow, Gray, White, Yellow, White, Yellow, White
     $ForestInformation = Get-WinADForestDetails -PreferWritable -Forest $Forest -ExcludeDomains $ExcludeDomains -IncludeDomains $IncludeDomains -ExtendedForestInformation $ExtendedForestInformation
@@ -147,12 +186,19 @@
             Get-ADReplAccount -All -Server $Server -ErrorAction Stop
         } catch {
             Write-Color -Text "[e] ", "Unable to get replication data from ", "$($Domain)", " using ", $Server, ". Error: ", $_.Exception.Message -Color Red, Yellow, White, Yellow, Red, Red
+            if ($RunData) {
+                $RunData.UnreadDomains.Add("$Domain")
+                $RunData.Gaps.Add("Password data of $Domain could not be read: $($_.Exception.Message)")
+            }
         }
     }
     Write-Color -Text "[i] Testing password quality" -Color Yellow, Gray, White, Yellow, White, Yellow, White
     $Quality = $PasswordQuality | Test-PasswordQuality @testPasswordQualitySplat
 
     Write-Color -Text "[i] Processing results, merging data from DSInternals" -Color Yellow, Gray, White, Yellow, White, Yellow, White
+    if ($RunData) {
+        $RunData.PasswordsRead = $null -ne $Quality -and $null -ne $PasswordQuality
+    }
     foreach ($Property in $Quality.PSObject.Properties.Name) {
         $PasswordsInHash[$Property] = $Quality.$Property
     }
@@ -163,6 +209,9 @@
         $Count++
         foreach ($User in $Group) {
             $PasswordGroupsUsers[$User] = "Group $Count"
+        }
+        if ($RunData) {
+            $RunData.GroupSizes["Group $Count"] = @($Group).Count
         }
     }
 
@@ -289,6 +338,13 @@
             }
         }
         [PSCustomObject] $AllUsers[$User]
+    }
+    if ($RunPackagePath) {
+        if ($RunData.PasswordsRead) {
+            & $SaveRunPackage
+        } else {
+            & $SaveRunPackage -Failure 'No password data could be read from any domain.'
+        }
     }
     if ($IncludeStatistics) {
         [ordered] @{

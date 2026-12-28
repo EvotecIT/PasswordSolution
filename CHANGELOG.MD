@@ -1,5 +1,11 @@
 ﻿# PasswordSolution Release History
 
+## Unreleased
+- Add `RunPackagePath` to `Start-PasswordSolution`, `New-PasswordConfigurationOption`, `Show-PasswordQuality` and `Find-PasswordQuality`. It saves the data of a run as a package for TestimoX Service. It needs a PSSharedGoods version that has `Export-RunPackage`
+- Fix the notification history naming the wrong account when one manager message disabled several accounts
+- Keep a copy of a notification history that can't be read, instead of overwriting it
+- Fix log messages about security notifications showing the settings for managers
+
 ## 2.0.3
 - Fix formatting in HTML output
 - Fix deletion of log files/reports to specific extensions only [#24](https://github.com/EvotecIT/PasswordSolution/issues/24)

@@ -25,8 +25,9 @@
             $BatchParameters.DeliverySession = $OwnedDeliverySession
         }
         try {
-        [Array] $SummaryUsersEmails = foreach ($Notify in $Summary['Notify'].Values) {
+        [Array] $SummaryUsersEmails = foreach ($NotifyKey in $Summary['Notify'].Keys) {
             $CountUsers++
+            $Notify = $Summary['Notify'][$NotifyKey]
             $User = $Notify.User
             $Rule = $Notify.Rule
 
@@ -122,7 +123,7 @@
             if ($Notify.User.EmailAddress -like "*@*") {
                 # Regardless if we send email to default email or to user, if user doesn't have email address we shouldn't send an email
                 $EmailResult = Send-PasswordEmail @EmailSplat
-                [PSCustomObject] @{
+                $DeliveryRecord = [PSCustomObject] @{
                     UserPrincipalName    = $EmailSplat.User.UserPrincipalName
                     SamAccountName       = $EmailSplat.User.SamAccountName
                     Domain               = $EmailSplat.User.Domain
@@ -150,7 +151,7 @@
                     Error  = 'No email address for user'
                     SentTo = ''
                 }
-                [PSCustomObject] @{
+                $DeliveryRecord = [PSCustomObject] @{
                     UserPrincipalName    = $EmailSplat.User.UserPrincipalName
                     SamAccountName       = $EmailSplat.User.SamAccountName
                     Domain               = $EmailSplat.User.Domain
@@ -168,6 +169,18 @@
                     Disabled             = $Disabled
                     DisabledError        = $DisabledError
                 }
+            }
+            $DeliveryRecord
+            if ($null -ne $Summary['Deliveries']) {
+                $Summary['Deliveries'].Add(@{
+                        RecipientType    = 'User'
+                        Record           = $DeliveryRecord
+                        RecipientName    = $User.DisplayName
+                        Template         = if ($User.DaysToExpire -ge 0) { 'Before expiry' } else { 'After expiry' }
+                        TestRecipient    = $UserSection.SendToDefaultEmail -eq $true
+                        UserKey          = $NotifyKey
+                        DisabledAccounts = if ($Disabled) { "$($User.Domain)\$($User.SamAccountName)" }
+                    })
             }
             if ($EmailResult.Status -ne $true) {
                 $UserLabel = $Notify.User.UserPrincipalName

@@ -82,6 +82,9 @@
     A list of replacement configurations for property values.
     Allows for standardizing or translating values in the result set.
 
+    .PARAMETER RunData
+    Internal. Collects object identifiers, covered domains and read errors for a run package.
+
     .EXAMPLE
     Find-Password | Format-Table
 
@@ -139,7 +142,8 @@
         [string[]] $SearchBase,
         [System.Collections.IDictionary] $Cache = [ordered] @{},
         [System.Collections.IDictionary] $CacheManager = [ordered] @{},
-        [System.Collections.IDictionary[]] $Replacements
+        [System.Collections.IDictionary[]] $Replacements,
+        [Parameter(DontShow)][System.Collections.IDictionary] $RunData
     )
 
     $ExternalSystemManagers = [ordered]@{}
@@ -257,6 +261,9 @@
                 } catch {
                     $ErrorMessage = $_.Exception.Message -replace "`n", " " -replace "`r", " "
                     Write-Color '[e] Error: ', $ErrorMessage -Color White, Red
+                    if ($RunData) {
+                        $RunData.Gaps.Add("Users of $Domain in $SB could not be read: $ErrorMessage")
+                    }
                 }
             }
         } else {
@@ -266,6 +273,9 @@
             } catch {
                 $ErrorMessage = $_.Exception.Message -replace "`n", " " -replace "`r", " "
                 Write-Color '[e] Error: ', $ErrorMessage -Color White, Red
+                if ($RunData) {
+                    $RunData.Gaps.Add("Users of $Domain could not be read: $ErrorMessage")
+                }
             }
         }
     }
@@ -275,6 +285,14 @@
         # SAmAccountName will overwrite itself when we have multiple domains and there are duplicates
         # but sicne we use only on in case manager is used in special fields such as extensionAttribute, it shouldn't affect much
         $Cache[$User.SamAccountName] = $User
+        if ($RunData -and $User.ObjectGUID) {
+            $RunData.Identifiers["$($User.DistinguishedName)"] = "$($User.ObjectGUID)"
+        }
+    }
+    if ($RunData) {
+        foreach ($Domain in $ForestInformation.Domains) {
+            $RunData.Scopes.Add("$Domain")
+        }
     }
 
     if ($ReturnObjectsType -contains 'Contacts') {
@@ -304,6 +322,9 @@
         }
         foreach ($Contact in $Contacts) {
             $Cache[$Contact.DistinguishedName] = $Contact
+            if ($RunData -and $Contact.ObjectGUID) {
+                $RunData.Identifiers["$($Contact.DistinguishedName)"] = "$($Contact.ObjectGUID)"
+            }
         }
     }
 

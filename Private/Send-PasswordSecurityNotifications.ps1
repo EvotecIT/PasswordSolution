@@ -57,17 +57,17 @@
                 $EmailSplat.EmailParameters.To = $SecuritySection.DefaultEmail
             }
             if ($Logging.NotifyOnSecuritySend) {
-                Write-Color -Text "[i] Sending notifications to security ", $ManagerUser.DisplayName, " (", $ManagerUser.EmailAddress, ") (SendToDefaultEmail: ", $ManagerSection.SendToDefaultEmail, ")" -Color White, Yellow, White, Yellow, White, Yellow, White, Yellow, White, Yellow
+                Write-Color -Text "[i] Sending notifications to security ", $ManagerUser.DisplayName, " (", $ManagerUser.EmailAddress, ") (SendToDefaultEmail: ", $SecuritySection.SendToDefaultEmail, ")" -Color White, Yellow, White, Yellow, White, Yellow, White, Yellow, White, Yellow
             }
             $EmailResult = Send-PasswordEmail @EmailSplat
             if ($Logging.NotifyOnSecuritySend) {
                 if ($EmailResult.Error) {
-                    Write-Color -Text "[r] Sending notifications to security ", $ManagerUser.DisplayName, " (", $ManagerUser.EmailAddress, ") (SendToDefaultEmail: ", $ManagerSection.SendToDefaultEmail, ") (status: ", $EmailResult.Status, " sent to: ", $EmailResult.SentTo, ", error: ", $EmailResult.Error, ")" -Color White, Yellow, White, Yellow, White, Yellow, White, Yellow, White, Yellow, White, Yellow
+                    Write-Color -Text "[r] Sending notifications to security ", $ManagerUser.DisplayName, " (", $ManagerUser.EmailAddress, ") (SendToDefaultEmail: ", $SecuritySection.SendToDefaultEmail, ") (status: ", $EmailResult.Status, " sent to: ", $EmailResult.SentTo, ", error: ", $EmailResult.Error, ")" -Color White, Yellow, White, Yellow, White, Yellow, White, Yellow, White, Yellow, White, Yellow
                 } else {
-                    Write-Color -Text "[r] Sending notifications to security ", $ManagerUser.DisplayName, " (", $ManagerUser.EmailAddress, ") (SendToDefaultEmail: ", $ManagerSection.SendToDefaultEmail, ") (status: ", $EmailResult.Status, " sent to: ", $EmailResult.SentTo, ")" -Color White, Yellow, White, Yellow, White, Yellow, White, Yellow, White, Yellow
+                    Write-Color -Text "[r] Sending notifications to security ", $ManagerUser.DisplayName, " (", $ManagerUser.EmailAddress, ") (SendToDefaultEmail: ", $SecuritySection.SendToDefaultEmail, ") (status: ", $EmailResult.Status, " sent to: ", $EmailResult.SentTo, ")" -Color White, Yellow, White, Yellow, White, Yellow, White, Yellow, White, Yellow
                 }
             }
-            [PSCustomObject] @{
+            $DeliveryRecord = [PSCustomObject] @{
                 DisplayName    = $ManagerUser.DisplayName
                 SamAccountName = $ManagerUser.SamAccountName
                 Domain         = $ManagerUser.Domain
@@ -86,6 +86,18 @@
                 #ManagerMissingCount      = $ManagedUsersManagerMissing.Count
                 #ManagerMissingEmail      = $ManagedUsersManagerMissingEmail.SamAccountName
                 #ManagerMissingEmailCount = $ManagedUsersManagerMissingEmail.Count
+            }
+            $DeliveryRecord
+            if ($null -ne $Summary['Deliveries']) {
+                $Summary['Deliveries'].Add(@{
+                        RecipientType   = 'Security'
+                        Record          = $DeliveryRecord
+                        RecipientName   = $ManagerUser.DisplayName
+                        Template        = 'Security escalation'
+                        Rule            = $Summary['NotifySecurity'][$Manager]['Security'].Values.Rule.Name | Sort-Object -Unique
+                        TestRecipient   = $SecuritySection.SendToDefaultEmail -eq $true
+                        DeliveryUnknown = $EmailResult.DeliveryUnknown
+                    })
             }
             if ($SecuritySection.SendCountMaximum -gt 0) {
                 if ($SecuritySection.SendCountMaximum -le $CountSecurity) {

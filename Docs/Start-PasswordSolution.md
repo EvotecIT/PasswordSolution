@@ -11,12 +11,12 @@ Starts Password Expiry Notifications for the whole forest
 ## SYNTAX
 ### DSL (Default)
 ```powershell
-Start-PasswordSolution [[-ConfigurationDSL] <scriptblock>] [-RetryFailedOnly] [-IncludeUnknownDelivery] [<CommonParameters>]
+Start-PasswordSolution [[-ConfigurationDSL] <scriptblock>] [-RetryFailedOnly] [-IncludeUnknownDelivery] [-RunPackagePath <string>] [<CommonParameters>]
 ```
 
 ### Legacy
 ```powershell
-Start-PasswordSolution [[-ConfigurationDSL] <scriptblock>] -EmailParameters <IDictionary> -UserSection <IDictionary> -ManagerSection <IDictionary> -SecuritySection <IDictionary> -AdminSection <IDictionary> -Rules <array> -TemplateManager <scriptblock> -TemplateManagerSubject <string> -TemplateSecurity <scriptblock> -TemplateSecuritySubject <string> -TemplateManagerNotCompliant <scriptblock> -TemplateManagerNotCompliantSubject <string> -TemplateAdmin <scriptblock> -TemplateAdminSubject <string> [-OverwriteEmailProperty <string>] [-OverwriteManagerProperty <string>] [-UsersExternalSystem <IDictionary>] [-TemplatePreExpiry <scriptblock>] [-TemplatePreExpirySubject <string>] [-TemplatePostExpiry <scriptblock>] [-TemplatePostExpirySubject <string>] [-Entra <IDictionary>] [-Logging <IDictionary>] [-HTMLReports <array>] [-SearchPath <string>] [-FilterOrganizationalUnit <string[]>] [-SearchBase <string[]>] [-RetryFailedOnly] [-IncludeUnknownDelivery] [<CommonParameters>]
+Start-PasswordSolution [[-ConfigurationDSL] <scriptblock>] -EmailParameters <IDictionary> -UserSection <IDictionary> -ManagerSection <IDictionary> -SecuritySection <IDictionary> -AdminSection <IDictionary> -Rules <array> -TemplateManager <scriptblock> -TemplateManagerSubject <string> -TemplateSecurity <scriptblock> -TemplateSecuritySubject <string> -TemplateManagerNotCompliant <scriptblock> -TemplateManagerNotCompliantSubject <string> -TemplateAdmin <scriptblock> -TemplateAdminSubject <string> [-OverwriteEmailProperty <string>] [-OverwriteManagerProperty <string>] [-UsersExternalSystem <IDictionary>] [-TemplatePreExpiry <scriptblock>] [-TemplatePreExpirySubject <string>] [-TemplatePostExpiry <scriptblock>] [-TemplatePostExpirySubject <string>] [-Entra <IDictionary>] [-Logging <IDictionary>] [-HTMLReports <array>] [-SearchPath <string>] [-FilterOrganizationalUnit <string[]>] [-SearchBase <string[]>] [-RetryFailedOnly] [-IncludeUnknownDelivery] [-RunPackagePath <string>] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
@@ -28,6 +28,13 @@ Starts Password Expiry Notifications for the whole forest
 ```powershell
 PS > Start-PasswordSolution -ConfigurationDSL $Configuration -RetryFailedOnly
 Re-send the failed user notifications recorded in the configuration's SearchPath.
+```
+
+
+### EXAMPLE 2
+```powershell
+PS > Start-PasswordSolution -ConfigurationDSL $Configuration -RunPackagePath 'C:\RunPackages\PasswordNotifications'
+Send the notifications and save the data of the run for TestimoX Service.
 ```
 
 
@@ -92,7 +99,7 @@ Possible values:
 
 Required: False
 Position: named
-Default value: [ordered] @{}
+Default value: None
 Accept pipeline input: False
 Accept wildcard characters: False
 ```
@@ -142,7 +149,7 @@ Possible values:
 
 Required: False
 Position: named
-Default value: False
+Default value: None
 Accept pipeline input: False
 Accept wildcard characters: False
 ```
@@ -158,7 +165,7 @@ Possible values:
 
 Required: False
 Position: named
-Default value: [ordered]  @{}
+Default value: None
 Accept pipeline input: False
 Accept wildcard characters: False
 ```
@@ -224,7 +231,7 @@ Possible values:
 
 Required: False
 Position: named
-Default value: False
+Default value: None
 Accept pipeline input: False
 Accept wildcard characters: False
 ```
@@ -239,6 +246,24 @@ Aliases: None
 Possible values:
 
 Required: True
+Position: named
+Default value: None
+Accept pipeline input: False
+Accept wildcard characters: False
+```
+
+### -RunPackagePath
+Folder for run packages. Each run saves its data there as one package that TestimoX Service can import: the users
+in scope, every notification with its result, skipped users and managers that can not be notified. The body of
+an email is never saved. Overrides the path set with New-PasswordConfigurationOption. Password quality can use the same folder.
+
+```yaml
+Type: String
+Parameter Sets: DSL, Legacy
+Aliases: None
+Possible values:
+
+Required: False
 Position: named
 Default value: None
 Accept pipeline input: False

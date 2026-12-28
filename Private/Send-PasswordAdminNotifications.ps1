@@ -7,7 +7,8 @@
         [string] $TimeEnd,
         [System.Collections.IDictionary] $EmailParameters,
         [Array] $HtmlAttachments,
-        [System.Collections.IDictionary] $Logging
+        [System.Collections.IDictionary] $Logging,
+        [System.Collections.IDictionary] $Summary
     )
 
     if ($AdminSection.Enable) {
@@ -48,7 +49,7 @@
             } else {
                 Write-Color -Text "[r] Sending summary information ", $ManagerUser.DisplayName, " (", $ManagerUser.EmailAddress, ") ) (status: ", $EmailResult.Status, ", sent to: ", $EmailResult.SentTo, ")" -Color White, Yellow, White, Yellow, White, Yellow, White, Yellow, White, Yellow
             }
-            [PSCustomObject] @{
+            $DeliveryRecord = [PSCustomObject] @{
                 DisplayName    = $ManagerUser.DisplayName
                 SamAccountName = $ManagerUser.SamAccountName
                 Domain         = $ManagerUser.Domain
@@ -57,6 +58,16 @@
                 SentTo         = $EmailResult.SentTo
                 StatusError    = $EmailResult.Error
                 Template       = 'Unknown'
+            }
+            $DeliveryRecord
+            if ($null -ne $Summary['Deliveries']) {
+                $Summary['Deliveries'].Add(@{
+                        RecipientType   = 'Administrator'
+                        Record          = $DeliveryRecord
+                        RecipientName   = $ManagerUser.DisplayName
+                        Template        = 'Administrator summary'
+                        DeliveryUnknown = $EmailResult.DeliveryUnknown
+                    })
             }
         )
         Write-Color -Text "[i] Sending summary information (sent: ", $SummaryEmail.Count, ")" -Color White, Yellow, White, Yellow, White, Yellow, White

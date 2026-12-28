@@ -78,6 +78,32 @@ That's it. Whenever there's a new version, you run the command, and you can enjo
 
 **The essential thing** is if something works for you on production, keep using it till you test the new version on a test computer. I do changes that may not be big, but big enough that auto-update may break your code. For example, small rename to a parameter and your code stops working! Be responsible!
 
+## Usage - Run packages for TestimoX Service
+
+`Start-PasswordSolution` and `Show-PasswordQuality` can save the data behind a run as a run package. TestimoX Service imports it and shows tables, trends and user pages. Nothing changes in who gets which email, and without the option nothing is saved.
+
+```powershell
+# In the configuration, next to SearchPath
+New-PasswordConfigurationOption -SearchPath 'C:\PasswordSolution\Search.xml' -RunPackagePath 'C:\RunPackages\PasswordNotifications'
+
+# Or as a parameter
+Start-PasswordSolution -ConfigurationDSL $Configuration -RunPackagePath 'C:\RunPackages\PasswordNotifications'
+Show-PasswordQuality -FilePath 'C:\Temp\PasswordQuality.html' -Online -WeakPasswords 'Test1', 'Test2' -RunPackagePath 'C:\RunPackages\PasswordQuality'
+```
+
+| Run | Tables |
+| --- | --- |
+| Notifications | Every message with its result, users in scope, skipped users with the reason, managers who can't be notified, and totals per day |
+| Password quality | Accounts with their password problems, and groups of accounts that share a password |
+
+- A package never has passwords, hashes, matched entries or paths of password lists, mail credentials or the body of an email. A shared password is only a group number and a member count.
+- With `SearchPath`, trends start with the days already in that file.
+- `-RetryFailedOnly` saves the complete result of the original run again, with the retried messages in place of the failed ones. It needs the original package in the same folder. Without it, the messages are still sent and a warning says that no package was saved.
+- When a package can't be saved, a warning gives the reason. The emails are already sent then, so don't run the notifications again.
+- The option needs a PSSharedGoods version that has `Export-RunPackage`.
+
+See [Example-RunPackages.ps1](Examples/Example-RunPackages.ps1) for both.
+
 ## Usage - Password Quality
 
 Password Quality report uses [DSInternals](https://github.com/MichaelGrafnetter/DSInternals) module to scan Active Directory for passwords and then assesses them.
