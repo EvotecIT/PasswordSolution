@@ -11,8 +11,11 @@
   - An Entra user with `DisableStrongPassword` in the password policies no longer stops the whole run. That user follows the tenant policy, or never expires if `DisablePasswordExpiration` is set too. A user with an unknown password policy is left out and logged
   - Entra days left are counted in UTC. Dates are shown in local time, as for Active Directory
   - The manager named by `OverwriteManagerProperty` gets the email, instead of nobody or the manager in the `Manager` attribute. The status of that manager is no longer taken from the user before
+  - `OverwriteManagerProperty` of a rule takes effect. The manager it names gets the email for the accounts in that rule. If that manager is disabled or has no valid email address, the account is reported as `ManagerNotCompliant`
+  - Managers outside `FilterOrganizationalUnit` get the email at the address from `OverwriteEmailProperty`, instead of the one in `Mail`
   - `ManagerNotCompliant` and `SecurityEscalation` reminders apply only to users that match their OU and group filters
 - Fix `Find-Password` leaving out contacts when an earlier user or contact was filtered out, or when more than one OU was selected
+- Mark messages sent to a test address in the notification history also without `RunPackagePath`, so later run packages don't count them as real notifications
 - Send the security notification without the CSV file, and save the notification history, when that file can't be written
 
 ## 2.0.3

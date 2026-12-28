@@ -280,10 +280,13 @@ Describe 'Run package of password notifications' {
         Get-Number $Packages[0] 'test-messages' | Should -Be 2
     }
 
-    It 'Does not count earlier test messages as real ones after the switch to real recipients' {
+    It 'Does not count earlier test messages as real ones after the switch to real recipients, <Case> a run package' -TestCases @(
+        @{ Case = 'with'; Package = @{ RunPackagePath = 'synthetic' } }
+        @{ Case = 'without'; Package = @{} }
+    ) {
         $Configuration.UserSection = @{ Enable = $true; SendToDefaultEmail = $true; DefaultEmail = 'test@example.com' }
         $Configuration.ManagerSection = @{ Enable = $true; SendToDefaultEmail = $true; DefaultEmail = 'test@example.com' }
-        Start-PasswordSolution @Configuration -RunPackagePath $TestDrive
+        Start-PasswordSolution @Configuration @Package
         $Saved = Import-Clixml -LiteralPath $HistoryPath
 
         $Day = Get-PasswordNotificationDay -SummarySearch $Saved
@@ -326,6 +329,29 @@ Describe 'Run package of password notifications' {
         @(Get-Table $Package 'users').entraObjectId | Should -Contain '11111111-2222-3333-4444-666666666666'
         Get-Number $Package 'notified' | Should -Be 1
         (Get-Table $Package 'users' | Where-Object { $_.name -eq 'cloud-due' }).outcome | Should -Be 'Notified'
+    }
+
+    It 'Names the Entra manager from the property of a rule when that manager is disabled' {
+        Mock Get-MgDomain { [PSCustomObject] @{ Id = 'example.com'; IsDefault = $true; PasswordValidityPeriodInDays = 90 } }
+        Mock Get-MgUser {
+            foreach ($Name in 'boss', 'service') {
+                [PSCustomObject] @{
+                    DisplayName = $Name; UserPrincipalName = "$Name@example.com"; Mail = "$Name@example.com"; Id = "id-$Name"
+                    AccountEnabled = $Name -ne 'boss'; UserType = 'Member'; lastPasswordChangeDateTime = [datetime]::UtcNow.AddDays(-10)
+                    AssignedLicenses = @(1); employeeId = $(if ($Name -eq 'service') { 'boss@example.com' })
+                    Manager = [PSCustomObject] @{ Id = 'id-other'; AdditionalProperties = @{ displayName = 'other'; mail = 'other@example.com'; userPrincipalName = 'other@example.com'; accountEnabled = $true } }
+                }
+            }
+        }
+        $Configuration.Entra = @{ Enabled = $true }
+        $Configuration.Rules[0].OverwriteManagerProperty = 'employeeId'
+        Start-PasswordSolution @Configuration -RunPackagePath $TestDrive
+
+        $Row = @(Get-Table $Packages[0] 'manager-problems')
+        $Row.Count | Should -Be 1
+        $Row[0].problem | Should -Be 'Manager is disabled'
+        $Row[0].managerName | Should -Be 'boss'
+        $Row[0].entraObjectId | Should -Be 'id-boss'
     }
 
     It 'Names the right account when a manager notification disables several accounts' {

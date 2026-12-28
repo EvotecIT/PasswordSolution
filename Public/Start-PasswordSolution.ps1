@@ -305,8 +305,9 @@
     if ($RunPackagePath) {
         $RunData = New-PasswordRunData
         $Summary['Coverage'] = @{}
-        $Summary['Deliveries'] = [System.Collections.Generic.List[object]]::new()
     }
+    # Also needed without a run package, to mark test messages in the history
+    $Summary['Deliveries'] = [System.Collections.Generic.List[object]]::new()
     $UsersExternalSystem = $InitialVariables.UsersExternalSystem
     $FilterOrganizationalUnit = $InitialVariables.FilterOrganizationalUnit
     $SearchBase = $InitialVariables.SearchBase
@@ -354,11 +355,13 @@
     # This is to cache users from AD before we start processing them
     # Will be used by Managers and Security notifications when using filtering
     $GlobalManagerCache = [ordered] @{}
+    # Everyone that was read, so rules can find managers by SamAccountName and outside of FilterOrganizationalUnit
+    $DirectoryCache = [ordered] @{}
     if ($Entra.Enabled) {
         # Doesn't support external system replacements
         $CachedUsers = Find-PasswordEntra -AsHashTable -OverwriteEmailProperty $OverwriteEmailProperty -RulesProperties $ExtendedProperties -OverwriteManagerProperty $OverwriteManagerProperty -UsersExternalSystem $UsersExternalSystem -ExternalSystemReplacements $ExternalSystemReplacements -FilterOrganizationalUnit $FilterOrganizationalUnit -CacheManager $GlobalManagerCache -RunData $RunData
     } else {
-        $CachedUsers = Find-Password -AsHashTable -OverwriteEmailProperty $OverwriteEmailProperty -RulesProperties $ExtendedProperties -OverwriteManagerProperty $OverwriteManagerProperty -UsersExternalSystem $UsersExternalSystem -ExternalSystemReplacements $ExternalSystemReplacements -FilterOrganizationalUnit $FilterOrganizationalUnit -CacheManager $GlobalManagerCache -SearchBase $SearchBase -RunData $RunData
+        $CachedUsers = Find-Password -AsHashTable -OverwriteEmailProperty $OverwriteEmailProperty -RulesProperties $ExtendedProperties -OverwriteManagerProperty $OverwriteManagerProperty -UsersExternalSystem $UsersExternalSystem -ExternalSystemReplacements $ExternalSystemReplacements -FilterOrganizationalUnit $FilterOrganizationalUnit -Cache $DirectoryCache -CacheManager $GlobalManagerCache -SearchBase $SearchBase -RunData $RunData
     }
     if (-not $CachedUsers -or $CachedUsers.Count -eq 0) {
         & $SaveRunPackage -Failure 'No users were found with the current filters.'
@@ -373,18 +376,24 @@
     }
     foreach ($Rule in $Rules) {
         $SplatProcessingRule = [ordered] @{
-            Rule                = $Rule
-            Summary             = $Summary
-            CachedUsers         = $CachedUsers
-            AllSkipped          = $AllSkipped
-            Locations           = $Locations
-            Loggin              = $Logging
-            TodayDate           = $TodayDate
-            UsersExternalSystem = $UsersExternalSystem
-            Entra               = $Entra
+            Rule                   = $Rule
+            Summary                = $Summary
+            CachedUsers            = $CachedUsers
+            AllSkipped             = $AllSkipped
+            Locations              = $Locations
+            Loggin                 = $Logging
+            TodayDate              = $TodayDate
+            UsersExternalSystem    = $UsersExternalSystem
+            Entra                  = $Entra
+            DirectoryCache         = $DirectoryCache
+            GlobalManagersCache    = $GlobalManagerCache
+            OverwriteEmailProperty = $OverwriteEmailProperty
         }
         Invoke-PasswordRuleProcessing @SplatProcessingRule
     }
+
+    # Only the rules need it, and it can be large
+    $DirectoryCache = $null
 
     if ($RunData) {
         $RunData.RulesProcessed = $true
@@ -457,11 +466,9 @@
 
     $TimeEnd = Stop-TimeLog -Time $TimeStart -Option OneLiner
 
-    if ($RunData) {
-        # Marked in the history too, so later runs don't count test messages as real ones
-        foreach ($Delivery in $Summary['Deliveries'] | Where-Object { $_.TestRecipient }) {
-            $Delivery.Record | Add-Member -NotePropertyName 'TestRecipient' -NotePropertyValue $true -Force
-        }
+    # Marked in the history too, so later runs don't count test messages as real ones
+    foreach ($Delivery in $Summary['Deliveries'] | Where-Object { $_.TestRecipient }) {
+        $Delivery.Record | Add-Member -NotePropertyName 'TestRecipient' -NotePropertyValue $true -Force
     }
     Export-SearchInformation -SearchPath $SearchPath -SummarySearch $SummarySearch -Today $Today -SummaryUsersEmails $SummaryUsersEmails -SummaryManagersEmails $SummaryManagersEmails -SummaryEscalationEmails $SummaryEscalationEmails -SaveRunPackage $SaveRunPackage
 

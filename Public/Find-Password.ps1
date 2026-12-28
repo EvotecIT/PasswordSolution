@@ -477,20 +477,6 @@
             $ManagerType = $null
         }
 
-        if ($ManagerDN -and -not $CacheManager[$ManagerDN]) {
-            $CacheManager[$ManagerDN] = [PSCustomObject] @{
-                DistinguishedName = $ManagerDN
-                Domain            = ConvertFrom-DistinguishedName -DistinguishedName $ManagerDN -ToDomainCN
-                DisplayName       = $ManagerDisplayName
-                SamAccountName    = $ManagerSamAccountName
-                EmailAddress      = $ManagerEmail
-                Enabled           = $ManagerEnabled
-                LastLogonDate     = $ManagerLastLogon
-                LastLogonDays     = $ManagerLastLogonDays
-                Type              = $ManagerType
-            }
-        }
-
         if ($OverwriteEmailProperty) {
             # fix this for a user
             $EmailTemp = $User.$OverwriteEmailProperty
@@ -506,6 +492,21 @@
             }
         } else {
             $EmailAddress = $User.EmailAddress
+        }
+
+        # Managers outside of FilterOrganizationalUnit get their messages at this address, so it's saved after the changes above
+        if ($ManagerDN -and -not $CacheManager[$ManagerDN]) {
+            $CacheManager[$ManagerDN] = [PSCustomObject] @{
+                DistinguishedName = $ManagerDN
+                Domain            = ConvertFrom-DistinguishedName -DistinguishedName $ManagerDN -ToDomainCN
+                DisplayName       = $ManagerDisplayName
+                SamAccountName    = $ManagerSamAccountName
+                EmailAddress      = $ManagerEmail
+                Enabled           = $ManagerEnabled
+                LastLogonDate     = $ManagerLastLogon
+                LastLogonDays     = $ManagerLastLogonDays
+                Type              = $ManagerType
+            }
         }
 
         if ($UsersExternalSystem -and $UsersExternalSystem.Global -eq $true) {
@@ -826,7 +827,7 @@
             # this allows to extend the object with custom properties requested by user
             # especially custom extensions for use within rules
             foreach ($E in $ExtendedProperties) {
-                $MyUser[$E] = $User.$E
+                $MyUser[$E] = $Contact.$E
             }
             if ($HashtableField -eq 'NetBiosSamAccountName') {
                 # Contacts do not have NetBiosSamAccountName
