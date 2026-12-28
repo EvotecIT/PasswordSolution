@@ -8,11 +8,11 @@ BeforeAll {
     . "$PSScriptRoot/SyntheticEnvironment.ps1"
 
     function New-SyntheticEntraUser {
-        param([string] $Name, [object] $PasswordSet, [object] $Manager, [string] $Mail = "$Name@example.com")
+        param([string] $Name, [object] $PasswordSet, [object] $Manager, [string] $Mail = "$Name@example.com", [object] $PasswordPolicies)
         [PSCustomObject] @{
             DisplayName = $Name; UserPrincipalName = "$Name@example.com"; Mail = $Mail; Id = "id-$Name"
             AccountEnabled = $true; UserType = 'Member'; AssignedLicenses = @(1); Manager = $Manager
-            lastPasswordChangeDateTime = $PasswordSet
+            lastPasswordChangeDateTime = $PasswordSet; PasswordPolicies = $PasswordPolicies
         }
     }
     function New-SyntheticEntraManager {
@@ -97,6 +97,46 @@ Describe 'Who gets an email' {
             $Users['after@example.com'].PasswordLastSet.ToUniversalTime() | Should -Be $EntraUsers[0].lastPasswordChangeDateTime
         }
 
+        It 'Reads the password policy <Policy> of a user' -TestCases @(
+            @{ Policy = 'None'; NeverExpires = $false }
+            @{ Policy = 'DisableStrongPassword'; NeverExpires = $false }
+            @{ Policy = 'DisablePasswordExpiration'; NeverExpires = $true }
+            @{ Policy = 'DisablePasswordExpiration, DisableStrongPassword'; NeverExpires = $true }
+            @{ Policy = 'DisableStrongPassword,DisablePasswordExpiration'; NeverExpires = $true }
+        ) {
+            $script:EntraUsers = @(
+                New-SyntheticEntraUser -Name 'policy' -PasswordSet $Due -PasswordPolicies $Policy
+                New-SyntheticEntraUser -Name 'due' -PasswordSet $Due
+            )
+            Start-PasswordSolution @Configuration
+
+            $Mail.To | Should -Be @(if (-not $NeverExpires) { 'policy@example.com' }; 'due@example.com')
+            $User = Find-PasswordEntra | Where-Object { $_.DisplayName -eq 'policy' }
+            $User.PasswordNeverExpires | Should -Be $NeverExpires
+            $User.DaysToExpire | Should -Be $(if (-not $NeverExpires) { 3 })
+        }
+
+        It 'Never expires a password with DisableStrongPassword when the tenant policy never expires passwords' {
+            Mock Get-MgDomain { [PSCustomObject] @{ Id = 'example.com'; IsDefault = $true; PasswordValidityPeriodInDays = 2147483647 } }
+            $script:EntraUsers = @(New-SyntheticEntraUser -Name 'policy' -PasswordSet $Due -PasswordPolicies 'DisableStrongPassword')
+
+            (Find-PasswordEntra).PasswordNeverExpires | Should -BeTrue
+        }
+
+        It 'Leaves out only the users with an unknown password policy' {
+            $script:EntraUsers = @(
+                New-SyntheticEntraUser -Name 'unknown1' -PasswordSet $Due -PasswordPolicies 'FuturePolicy'
+                New-SyntheticEntraUser -Name 'unknown2' -PasswordSet $Due -PasswordPolicies 'DisableStrongPassword, FuturePolicy'
+                New-SyntheticEntraUser -Name 'due' -PasswordSet $Due
+            )
+            Start-PasswordSolution @Configuration
+            $Mail.To | Should -Be 'due@example.com'
+
+            $RunData = New-PasswordRunData
+            (Find-PasswordEntra -RunData $RunData).DisplayName | Should -Be 'due'
+            $RunData.Gaps | Should -Be 'Users left out because their password policy (FuturePolicy) is not supported: 2'
+            Should -Invoke Write-Color -ParameterFilter { "$Text" -like '*FuturePolicy*unknown1@example.com*' }
+        }
         It 'Sends managers their own accounts, also when two managers share a display name' {
             $script:EntraUsers = @(
                 New-SyntheticEntraUser -Name 'one' -PasswordSet $Due -Manager (New-SyntheticEntraManager -Name 'boss1' -DisplayName 'Alex Boss')

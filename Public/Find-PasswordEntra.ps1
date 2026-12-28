@@ -124,6 +124,8 @@
     }
 
     $CountUsers = 0
+    $CountUnsupported = 0
+    $UnsupportedPolicies = [System.Collections.Generic.List[string]]::new()
     foreach ($User in $Users) {
         $CountUsers++
         Write-Verbose -Message "Processing $($User.DisplayName) - $($CountUsers)/$($Users.Count)"
@@ -227,8 +229,25 @@
         DisablePasswordExpiration, DisableStrongPassword.
         For more information on the default password policies, see Microsoft Entra password policies.
         Supports $filter (ne, not, and eq on null values).
+        Graph returns them as one string, so the value has to be split.
         #>
-        if ($null -eq $User.PasswordPolicies -or $User.PasswordPolicies -eq 'None') {
+        [Array] $UserPolicies = "$($User.PasswordPolicies)" -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ }
+        [Array] $UnknownPolicies = $UserPolicies | Where-Object { $_ -notin 'None', 'DisableStrongPassword', 'DisablePasswordExpiration' }
+        if ($UserPolicies -contains 'DisablePasswordExpiration') {
+            $PasswordNeverExpires = $true
+            $DaysToExpire = $null
+            $DateExpiry = $null
+        } elseif ($UnknownPolicies) {
+            # It isn't known when this password expires, so only this user is left out
+            Write-Color -Text '[-] ', "Password policy ($($User.PasswordPolicies)) of ", $User.UserPrincipalName, " is not supported. Skipping this user." -Color Yellow, White, Red, White
+            $CountUnsupported++
+            foreach ($Policy in $UnknownPolicies) {
+                if ($Policy -notin $UnsupportedPolicies) {
+                    $UnsupportedPolicies.Add($Policy)
+                }
+            }
+            continue
+        } else {
             If ($GlobalPasswordPolicy -contains 'PasswordNeverExpires') {
                 $PasswordNeverExpires = $true
                 $DaysToExpire = $null
@@ -242,16 +261,6 @@
                     $DateExpiry = $DateExpiryUtc.ToLocalTime()
                 }
             }
-        } elseif ($User.PasswordPolicies -contains 'DisablePasswordExpiration') {
-            $PasswordNeverExpires = $true
-            $DaysToExpire = $null
-            $DateExpiry = $null
-        } else {
-            Write-Color -Text '[-] ', "Password policy ($($User.PasswordPolicies)) not supported. We need to investigate what changed" -Color Yellow, White, Red
-            if ($RunData) {
-                $RunData.Gaps.Add("The password policy '$($User.PasswordPolicies)' of a user is not supported, so no users were read.")
-            }
-            return
         }
 
         if ($PasswordNeverExpires) {
@@ -421,6 +430,9 @@
                 $CachedUsers["$($User.$HashtableField)"] = [PSCustomObject] $MyUser
             }
         }
+    }
+    if ($RunData -and $CountUnsupported) {
+        $RunData.Gaps.Add("Users left out because their password policy ($($UnsupportedPolicies -join ', ')) is not supported: $CountUnsupported")
     }
     if ($AsHashTable) {
         $CachedUsers
