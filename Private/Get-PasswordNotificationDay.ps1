@@ -36,7 +36,7 @@
             Row   = [ordered] @{
                 day              = [datetime]::SpecifyKind([datetime]::ParseExact($Day, 'yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture), [System.DateTimeKind]::Utc)
                 notified         = $Count.Notified
-                failed           = $Count.Failed
+                failed           = $Count.NotReached
                 uncertain        = $Count.Uncertain
                 withoutEmail     = $Count.WithoutEmail
                 managersNotified = $Count.Managers
