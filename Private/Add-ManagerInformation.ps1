@@ -15,8 +15,20 @@
             $UserSearchString = $User.UserPrincipalName
             if ($Key -is [string]) {
                 $KeyDN = $Key
+            } elseif ($Key.AdditionalProperties) {
+                # The manager of a user, as Graph returns it. Display names are not unique, so they can't be the key
+                $Properties = $Key.AdditionalProperties
+                $KeyDN = if ($Properties.userPrincipalName) { $Properties.userPrincipalName } else { $Key.Id }
+                # Used when the manager is not among the users that were read
+                $Key = [PSCustomObject] @{
+                    DisplayName       = $Properties.displayName
+                    UserPrincipalName = $Properties.userPrincipalName
+                    SamAccountName    = $Properties.onPremisesSamAccountName
+                    EmailAddress      = $Properties.mail
+                }
             } else {
-                $KeyDN = $Key.AdditionalProperties.displayName
+                # The manager from the configuration
+                $KeyDN = $Key.DisplayName
             }
         } else {
             $UserSearchString = $User.DistinguishedName

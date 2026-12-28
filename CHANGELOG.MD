@@ -5,6 +5,14 @@
 - Fix the notification history naming the wrong account when one manager message disabled several accounts
 - Keep a copy of a notification history that can't be read, instead of overwriting it
 - Fix log messages about security notifications showing the settings for managers
+- Fix who gets an email:
+  - Entra users without a password date no longer get the date and days left of the user before them
+  - Entra managers get an email. Managers who share a display name each get their own accounts, and cloud-only users can be reported to the service desk and security
+  - Entra days left are counted in UTC. Dates are shown in local time, as for Active Directory
+  - The manager named by `OverwriteManagerProperty` gets the email, instead of nobody or the manager in the `Manager` attribute. The status of that manager is no longer taken from the user before
+  - `ManagerNotCompliant` and `SecurityEscalation` reminders apply only to users that match their OU and group filters
+- Fix `Find-Password` leaving out contacts when an earlier user or contact was filtered out, or when more than one OU was selected
+- Send the security notification without the CSV file, and save the notification history, when that file can't be written
 
 ## 2.0.3
 - Fix formatting in HTML output

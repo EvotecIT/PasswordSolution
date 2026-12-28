@@ -33,12 +33,13 @@
             }
 
             if ($SecuritySection.AttachCSV -and $ManagedUsers.Count -gt 0) {
-                $ManagedUsers | Export-Csv -LiteralPath $Env:TEMP\ManagedUsersSecurity.csv -NoTypeInformation -Force -Encoding UTF8 -ErrorAction Stop
-                $EmailSplat.Attachments = @(
-                    if (Test-Path -LiteralPath "$Env:TEMP\ManagedUsersSecurity.csv") {
-                        "$Env:TEMP\ManagedUsersSecurity.csv"
-                    }
-                )
+                try {
+                    $ManagedUsers | Export-Csv -LiteralPath "$Env:TEMP\ManagedUsersSecurity.csv" -NoTypeInformation -Force -Encoding UTF8 -ErrorAction Stop
+                    $EmailSplat.Attachments = @("$Env:TEMP\ManagedUsersSecurity.csv")
+                } catch {
+                    # A file from an earlier run may still be there, so nothing is attached
+                    Write-Color -Text "[e] Sending notification to security ", $ManagerUser.DisplayName, " without the CSV file, because it couldn't be written. Error: ", $_.Exception.Message -Color Yellow, White, Yellow, Red
+                }
             }
             $EmailSplat.User = $ManagerUser
             $EmailSplat.ManagedUsers = $ManagedUsers | Select-Object -Property 'Status', 'DisplayName', 'Enabled', 'SamAccountName', 'Domain', 'DateExpiry', 'DaysToExpire', 'PasswordLastSet', 'PasswordExpired'

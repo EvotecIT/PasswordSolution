@@ -32,6 +32,8 @@
 
 
     $Today = Get-Date
+    # Graph returns dates in UTC. Days are counted in UTC, and dates are returned in local time as Find-Password does
+    $TodayUtc = $Today.ToUniversalTime()
 
     # We're caching all users in their inital form to make sure it's speedy gonzales when querying for Managers
     if (-not $Cache) {
@@ -143,7 +145,8 @@
                 }
             }
             if ($null -ne $LastLogonDate) {
-                $LastLogonDays = ($Today - $LastLogonDate).Days
+                $LastLogonDays = ($TodayUtc - $LastLogonDate.ToUniversalTime()).Days
+                $LastLogonDate = $LastLogonDate.ToLocalTime()
             }
         }
 
@@ -151,6 +154,8 @@
         $DateExpiry = $null
         $DaysToExpire = $null
         $PasswordDays = $null
+        $PasswordLastSet = $null
+        $PasswordLastSetUtc = $null
         $PasswordNeverExpires = $false
         $PasswordAtNextLogon = $null
         #$HasMailbox = $null
@@ -208,8 +213,9 @@
         $IsLicensed = $User.AssignedLicenses.Count -gt 0
 
         if ($User.lastPasswordChangeDateTime) {
-            $PasswordLastSet = $User.lastPasswordChangeDateTime
-            $PasswordDays = ($Today - $PasswordLastSet).Days
+            $PasswordLastSetUtc = $User.lastPasswordChangeDateTime.ToUniversalTime()
+            $PasswordLastSet = $PasswordLastSetUtc.ToLocalTime()
+            $PasswordDays = ($TodayUtc - $PasswordLastSetUtc).Days
         }
 
 
@@ -229,13 +235,11 @@
                 $DateExpiry = $null
             } else {
                 $PasswordNeverExpires = $false
-                try {
+                if ($PasswordLastSetUtc) {
                     # Get the date when password expires based on PasswordLastSet and GlobalPasswordPolicyDays
-                    $DateExpiry = $PasswordLastSet.AddDays($GlobalPasswordPolicyDays)
-                    $DaysToExpire = ($DateExpiry - $Today).Days
-                } catch {
-                    $DaysToExpire = $null
-                    $DateExpiry = $null
+                    $DateExpiryUtc = $PasswordLastSetUtc.AddDays($GlobalPasswordPolicyDays)
+                    $DaysToExpire = ($DateExpiryUtc - $TodayUtc).Days
+                    $DateExpiry = $DateExpiryUtc.ToLocalTime()
                 }
             }
         } elseif ($User.PasswordPolicies -contains 'DisablePasswordExpiration') {
@@ -318,7 +322,7 @@
                 PasswordExpired                      = $PasswordExpired
                 PasswordDays                         = $PasswordDays
                 PasswordAtNextLogon                  = $PasswordAtNextLogon
-                PasswordLastSet                      = $User.lastPasswordChangeDateTime
+                PasswordLastSet                      = $PasswordLastSet
                 PasswordNeverExpires                 = $PasswordNeverExpires
                 LastLogonDate                        = $LastLogonDate
                 LastLogonDays                        = $LastLogonDays
@@ -369,7 +373,7 @@
                 PasswordExpired                      = $PasswordExpired
                 PasswordDays                         = $PasswordDays
                 PasswordAtNextLogon                  = $PasswordAtNextLogon
-                PasswordLastSet                      = $User.lastPasswordChangeDateTime
+                PasswordLastSet                      = $PasswordLastSet
                 PasswordNeverExpires                 = $PasswordNeverExpires
                 LastLogonDate                        = $LastLogonDate
                 LastLogonDays                        = $LastLogonDays

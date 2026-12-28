@@ -14,7 +14,6 @@
         [AllowNull()][System.Collections.IDictionary] $EmailParameters,
         [datetime] $TodayDate,
         [bool] $EntraEnabled,
-        [bool] $ManagerOverwritten,
         [datetime] $Started,
         # The result of the run that a retry completes, from Get-PasswordNotificationBaseline
         [AllowNull()][System.Collections.IDictionary] $Baseline
@@ -164,9 +163,6 @@
             } elseif ($EntraEnabled) {
                 $ManagerIdentifier = $RunData.ManagerIdentifiers[$UserKey]
                 $ManagerKey = "$ManagerIdentifier|$ManagerName"
-            } elseif ($ManagerOverwritten) {
-                # The manager comes from another attribute, so ManagerDN may name somebody else
-                $ManagerKey = "$($User.ManagerSamAccountName)|$ManagerName"
             } else {
                 $ManagerIdentifier = $RunData.Identifiers["$($User.ManagerDN)"]
                 $ManagerKey = "$($User.ManagerDN)"
@@ -192,7 +188,7 @@
                 }
                 if ($Problem -ne 'No manager set' -and -not $EntraEnabled) {
                     # The manager can be in another domain than the account
-                    $Managers["$Problem|$ManagerKey"].Values['domain'] = if (-not $ManagerOverwritten -and "$($User.ManagerDN)" -match 'DC=') {
+                    $Managers["$Problem|$ManagerKey"].Values['domain'] = if ("$($User.ManagerDN)" -match 'DC=') {
                         (@([regex]::Matches($User.ManagerDN, '(?i)(?<=(^|,)DC=)[^,]+') | ForEach-Object { $_.Value }) -join '.')
                     }
                 }

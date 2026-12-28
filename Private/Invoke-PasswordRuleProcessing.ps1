@@ -554,7 +554,7 @@
                         }
                     }
 
-                    if ($Rule.SendToManager.ManagerNotCompliant.Reminders) {
+                    if ($ManagerNotCompliant -and $Rule.SendToManager.ManagerNotCompliant.Reminders) {
                         $ManagerNotCompliant = $false
                         if ($Rule.SendToManager.ManagerNotCompliant.Reminders.Default -and $Rule.SendToManager.ManagerNotCompliant.Reminders.Default.Enable -eq $true) {
                             $Rule.SendToManager.ManagerNotCompliant.Reminders.Default.Reminder = $Rule.SendToManager.ManagerNotCompliant.Reminders.Default.Reminder | ForEach-Object { $_ }
@@ -628,7 +628,7 @@
                                 Key               = $Rule.SendToManager.ManagerNotCompliant.Manager
                                 User              = $User
                                 Rule              = $Rule
-
+                                Entra             = $Entra
                             }
                             Add-ManagerInformation @Splat
 
@@ -642,7 +642,7 @@
                                 Key               = $Rule.SendToManager.ManagerNotCompliant.Manager
                                 User              = $User
                                 Rule              = $Rule
-
+                                Entra             = $Entra
                             }
                             Add-ManagerInformation @Splat
 
@@ -656,7 +656,7 @@
                                 Key               = $Rule.SendToManager.ManagerNotCompliant.Manager
                                 User              = $User
                                 Rule              = $Rule
-
+                                Entra             = $Entra
                             }
                             Add-ManagerInformation @Splat
 
@@ -670,7 +670,7 @@
                                 Key               = $Rule.SendToManager.ManagerNotCompliant.Manager
                                 User              = $User
                                 Rule              = $Rule
-
+                                Entra             = $Entra
                             }
                             Add-ManagerInformation @Splat
 
@@ -765,7 +765,7 @@
                         $SecurityEscalation = $false
                     }
                 }
-                if ($Rule.SendToManager.SecurityEscalation.Reminders) {
+                if ($SecurityEscalation -and $Rule.SendToManager.SecurityEscalation.Reminders) {
                     $SecurityEscalation = $false
                     if ($Rule.SendToManager.SecurityEscalation.Reminders.Default -and $Rule.SendToManager.SecurityEscalation.Reminders.Default.Enable -eq $true) {
                         $Rule.SendToManager.SecurityEscalation.Reminders.Default.Reminder = $Rule.SendToManager.SecurityEscalation.Reminders.Default.Reminder | ForEach-Object { $_ }
@@ -855,6 +855,7 @@
                         Key               = $Rule.SendToManager.SecurityEscalation.Manager
                         User              = $User
                         Rule              = $Rule
+                        Entra             = $Entra
                     }
                     Add-ManagerInformation @Splat
                 }
