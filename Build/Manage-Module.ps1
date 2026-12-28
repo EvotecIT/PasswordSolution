@@ -36,7 +36,9 @@ Invoke-ModuleBuild -ModuleName 'PasswordSolution' -RunMode $RunMode -NoInteracti
     }
     New-ConfigurationManifest @Manifest
 
-    New-ConfigurationModule -Type RequiredModule -Name 'PSSharedGoods', 'PSWriteHTML', 'PSWriteColor' -Guid Auto -Version Latest
+    New-ConfigurationModule -Type RequiredModule -Name 'PSWriteHTML' -Guid Auto -Version Latest -VersionSource PSGallery
+    New-ConfigurationModule -Type ApprovedModule -Name 'PSSharedGoods' -Guid Auto -Version '0.0.315' -VersionSource PSGallery
+    New-ConfigurationModule -Type ApprovedModule -Name 'PSWriteColor' -Guid Auto -Version Latest -VersionSource PSGallery
     New-ConfigurationModule -Type RequiredModule -Name 'Mailozaurr' -Guid Auto -Version 3.0.6
     New-ConfigurationModule -Type ExternalModule -Name @(
         #"Microsoft.PowerShell.Management"
@@ -108,7 +110,7 @@ Invoke-ModuleBuild -ModuleName 'PasswordSolution' -RunMode $RunMode -NoInteracti
 
     New-ConfigurationImportModule -ImportSelf
 
-    New-ConfigurationBuild -Enable:$true -SignModule:(-not $NoSign) -MergeModuleOnBuild -CertificateThumbprint '483292C9E317AA13B07BB7A96AE9D1A5ED9E7703'
+    New-ConfigurationBuild -Enable:$true -SignModule:(-not $NoSign) -MergeModuleOnBuild -MergeFunctionsFromApprovedModules -CertificateThumbprint '483292C9E317AA13B07BB7A96AE9D1A5ED9E7703'
 
     #New-ConfigurationTest -TestsPath "$PSScriptRoot\..\Tests" -Enable
 

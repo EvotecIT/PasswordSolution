@@ -1,7 +1,7 @@
 ﻿Import-Module PasswordSolution
 
 # Run packages hold the data behind a run, so TestimoX Service can show it as tables, trends and user pages.
-# They need a PSSharedGoods version that has Export-RunPackage.
+# PasswordSolution includes the package writer.
 
 # 1. Notifications. Add RunPackagePath to the options of an existing configuration
 $Date = Get-Date
