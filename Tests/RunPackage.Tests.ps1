@@ -114,7 +114,9 @@ Describe 'Run package of password notifications' {
         $Problem.affectedAccounts | Should -Be 2
 
         Get-Number $Package 'notified' | Should -Be 1
-        Get-Number $Package 'failed' | Should -Be 1
+        # One delivery failed and one user has no email address
+        Get-Number $Package 'failed' | Should -Be 2
+        $Package.Verdict | Should -Be '1 person notified, 2 not reached (failed delivery: 1, no email address: 1).'
         Get-Number $Package 'skipped' | Should -Be 4
         Get-Number $Package 'expired' | Should -Be 1
         Get-Number $Package 'expiring-7-days' | Should -Be 3
@@ -186,7 +188,7 @@ Describe 'Run package of password notifications' {
         BeforeEach {
             # A retry reads the package of the original run, so these tests keep one on disk
             Mock Export-RunPackage {
-                $script:Packages.Add([PSCustomObject] @{ RunId = $RunId; State = $State; RunMode = $RunMode; Started = $Started; Figure = $Figure; Dataset = $Dataset })
+                $script:Packages.Add([PSCustomObject] @{ RunId = $RunId; State = $State; RunMode = $RunMode; Started = $Started; Verdict = $Verdict; Figure = $Figure; Dataset = $Dataset })
                 $Folder = Join-Path $Path "$ProviderId-$RunId"
                 $null = New-Item -ItemType Directory -Path "$Folder/data" -Force
                 @{ figures = @($Figure | ForEach-Object { @{ key = $_.Key; value = $_.Value } }) } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath "$Folder/findings.json" -Encoding UTF8
@@ -225,7 +227,8 @@ Describe 'Run package of password notifications' {
             Get-Table $Packages[0] 'users' | ForEach-Object { $Before[$_.name] = $_.outcome }
             Get-Table $Retry 'users' | Where-Object { $_.name -ne 'failed' } | ForEach-Object { $_.outcome | Should -Be $Before[$_.name] }
             Get-Number $Retry 'notified' | Should -Be 2
-            Get-Number $Retry 'failed' | Should -Be 0
+            Get-Number $Retry 'failed' | Should -Be 1
+            $Retry.Verdict | Should -Be '2 people notified, 1 not reached because they have no email address.'
             Get-Number $Retry 'managers-notified' | Should -Be 1
         }
 
@@ -243,7 +246,8 @@ Describe 'Run package of password notifications' {
     It 'Gives trends the earlier days from the saved history' {
         $When = (Get-Date).AddDays(-2).ToString('yyyy-MM-dd HH:mm:ss')
         $Record = { param($Name, $Status, $To) [PSCustomObject] @{ UserPrincipalName = "$Name@example.com"; SamAccountName = $Name; Domain = 'example.com'; Rule = 'Staff'; Status = $Status; StatusWhen = $When; StatusError = $(if (-not $Status) { 'Refused' }); SentTo = $To; DaysToExpire = 3 } }
-        $History = @{ EmailManagers = @{}; EmailEscalations = @{}; EmailSent = @{ $When = @(& $Record 'one' $true 'one@example.com'; & $Record 'two' $false 'two@example.com'; & $Record 'two' $true 'two@example.com') } }
+        $History = @{ EmailManagers = @{}; EmailEscalations = @{}; EmailSent = @{ $When = @(& $Record 'one' $true 'one@example.com'; & $Record 'two' $false 'two@example.com'; & $Record 'two' $true 'two@example.com'; & $Record 'three' $false '') } }
+        $History.EmailSent[$When][3].StatusError = 'No email address for user'
         $History | Export-Clixml -LiteralPath $HistoryPath
         Start-PasswordSolution @Configuration -RunPackagePath $TestDrive
 
@@ -252,8 +256,17 @@ Describe 'Run package of password notifications' {
         $Point.Count | Should -Be 1
         $Point[0].Ended.ToString('yyyy-MM-dd HH:mm:ss') | Should -Be $When
         $Point[0].Values['notified'] | Should -Be 2
-        $Point[0].Values['failed'] | Should -Be 0
+        $Point[0].Values['failed'] | Should -Be 1
         $Point[0].Values.Keys | ForEach-Object { $_ | Should -BeIn $Packages[0].Figure.Key }
+    }
+
+    It 'Counts people the run did not get to as not reached' {
+        $Configuration.UserSection.SendCountMaximum = 1
+        Start-PasswordSolution @Configuration -RunPackagePath $TestDrive
+
+        Get-Number $Packages[0] 'notified' | Should -Be 1
+        Get-Number $Packages[0] 'failed' | Should -Be 2
+        $Packages[0].Verdict | Should -Be '1 person notified, 2 not reached because the run did not get to them.'
     }
 
     It 'Marks a run with test recipients as a report and does not count it as notified' {

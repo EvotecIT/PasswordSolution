@@ -324,7 +324,7 @@
         $Datasets.Add(@{
                 Key         = 'notification-days'
                 Title       = 'Notifications per day'
-                Description = 'The saved notification history, one row per day. A person counts once a day, and as failed only when no message reached them.'
+                Description = 'The saved notification history, one row per day. A person counts once a day, and as not reached only when no message was sent to them. People without an email address are part of those not reached.'
                 Columns     = @(
                     @{ Key = 'day'; Label = 'Day'; Type = 'DateTime' }
                     @{ Key = 'notified'; Label = 'People notified'; Type = 'Number' }
@@ -357,9 +357,11 @@
     if ($Baseline) {
         $DisabledAccounts += $Baseline.AccountsDisabled
     }
+    $NotProcessed = @($Skipped | Where-Object { $_['reason'] -eq 'Not processed' }).Count
+    $NotReached = $Count.NotReached + $NotProcessed
     $Figures = @(
         @{ Key = 'notified'; Label = 'People notified'; Kind = 'Count'; Value = $Count.Notified }
-        @{ Key = 'failed'; Label = 'People not reached'; Kind = 'Count'; Value = $Count.Failed }
+        @{ Key = 'failed'; Label = 'People not reached'; Kind = 'Count'; Value = $NotReached }
         @{ Key = 'expired'; Label = 'Expired passwords'; Kind = 'Count'; Value = $ExpiredUsers.Count }
         @{ Key = 'expiring-7-days'; Label = 'Expiring within 7 days'; Kind = 'Count'; Value = $ExpiringUsers.Count }
         @{ Key = 'skipped'; Label = 'Skipped users'; Kind = 'Count'; Value = $Skipped.Count }
@@ -406,7 +408,18 @@
         }
     )
     $TestNote = if ($Count.Test) { ", $($Count.Test) sent to a test recipient" }
-    $Verdict = "$($Count.Notified) people notified, $($Count.Failed) not reached, $($Skipped.Count) skipped$TestNote."
+    $UncertainNote = if ($Count.Uncertain) { ", $($Count.Uncertain) with an uncertain delivery" }
+    [Array] $Causes = @(
+        @{ Count = $Count.Failed; Only = 'because the delivery failed'; Part = 'failed delivery' }
+        @{ Count = $Count.WithoutEmail; Only = 'because they have no email address'; Part = 'no email address' }
+        @{ Count = $NotProcessed; Only = 'because the run did not get to them'; Part = 'not processed' }
+    ) | Where-Object { $_.Count }
+    $Cause = if ($Causes.Count -eq 1) {
+        " $($Causes[0].Only)"
+    } elseif ($Causes) {
+        " ($(($Causes | ForEach-Object { "$($_.Part): $($_.Count)" }) -join ', '))"
+    }
+    $Verdict = "$($Count.Notified) $(if ($Count.Notified -eq 1) { 'person' } else { 'people' }) notified, $NotReached not reached$Cause$UncertainNote$TestNote."
     @{
         Title   = 'Password notifications'
         Verdict = $Verdict

@@ -30,6 +30,8 @@
     $Results = @($People.Values)
     [PSCustomObject] @{
         Notified       = @($Results -eq 'Sent').Count
+        # Everyone who was due a message and got none
+        NotReached     = @($Results | Where-Object { $_ -in 'Failed', 'No email address' }).Count
         Failed         = @($Results -eq 'Failed').Count
         Uncertain      = @($Results -eq 'Uncertain').Count
         WithoutEmail   = @($Results -eq 'No email address').Count
