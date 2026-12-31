@@ -243,6 +243,29 @@ Describe 'Who gets an email' {
         $Accounts | Should -Be 'inside'
     }
 
+    It 'Emails only the users that <Filter> of New-PasswordConfigurationRule leaves in the rule' -TestCases @(
+        @{ Filter = 'IncludeGroup'; Parameters = @{ IncludeGroup = 'CN=Included' } }
+        @{ Filter = 'ExcludeGroup'; Parameters = @{ ExcludeGroup = 'CN=Excluded' } }
+        @{ Filter = 'IncludeName'; Parameters = @{ IncludeName = 'in*'; IncludeNameProperties = 'SamAccountName' } }
+        @{ Filter = 'ExcludeName'; Parameters = @{ ExcludeName = 'out*'; ExcludeNameProperties = 'SamAccountName' } }
+    ) {
+        $Inside = New-SyntheticUser -Name 'inside' -Days 3
+        $Inside.MemberOf = @('CN=Included')
+        $Outside = New-SyntheticUser -Name 'outside' -Days 3
+        $Outside.MemberOf = @('CN=Excluded')
+        $script:Directory = @($Inside, $Outside)
+        $Configuration.Rules = @((New-PasswordConfigurationRule -Name 'Staff' -Enable -IncludeExpiring -ReminderDays 3 @Parameters).Settings)
+        Start-PasswordSolution @Configuration
+
+        $History = Import-Clixml -LiteralPath $HistoryPath
+        ($History.EmailSent.Values | ForEach-Object { $_ }).SamAccountName | Should -Be 'inside'
+    }
+
+    It 'Refuses <Filter> without the properties to compare' -TestCases @(@{ Filter = 'IncludeName' }, @{ Filter = 'ExcludeName' }) {
+        $Name = @{ $Filter = 'svc*' }
+        (New-PasswordConfigurationRule -Name 'Staff' -Enable -IncludeExpiring -ReminderDays 3 @Name).Error | Should -BeLike "'$($Filter)Properties' is required*"
+    }
+
     It 'Returns every contact in the selected organizational units' {
         $script:Directory = @(New-SyntheticUser -Name 'elsewhere' -Days 3 -Unit 'OU=Elsewhere')
         Mock Get-ADObject {

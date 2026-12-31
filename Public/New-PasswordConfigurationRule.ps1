@@ -46,10 +46,10 @@
     Exclude users from rule if the user is in any of the OUs defined in the IncludeOU parameter in all other rules above it
 
     .PARAMETER IncludeGroup
-    Include user in rule if users are in any of the groups defined in the IncludeGroup parameter
+    Include user in rule if users are direct members of any of the groups defined in the IncludeGroup parameter. Groups are given by distinguished name.
 
     .PARAMETER ExcludeGroup
-    Exclude user from rule if users are in any of the groups defined in the ExcludeGroup parameter
+    Exclude user from rule if users are direct members of any of the groups defined in the ExcludeGroup parameter. Groups are given by distinguished name.
 
     .PARAMETER ReminderDays
     Days before expiration to send reminder. If not set and ProcessManagersOnly is not set, the rule will throw an error.
@@ -189,6 +189,17 @@
             }
         }
     }
+    foreach ($Filter in 'IncludeName', 'ExcludeName') {
+        # Without the properties to compare, ExcludeName would leave nobody out and IncludeName would find nobody
+        if ($PSBoundParameters[$Filter] -and -not $PSBoundParameters["$($Filter)Properties"]) {
+            $ErrorMessage = "'$($Filter)Properties' is required for rule '$Name' when '$Filter' is set. It names the properties to compare, such as 'SamAccountName'."
+            Write-Color -Text "[e]", " Processing rule ", $Name, " failed because of error: ", $ErrorMessage -Color Yellow, White, Red
+            return [ordered] @{
+                Type  = 'PasswordConfigurationRule'
+                Error = $ErrorMessage
+            }
+        }
+    }
     # Logic to check if the DisableDays is set and if the DisableType is valid
     if ($DisableDays.Count -gt 0) {
         if ($DisableType -in 'eq', 'lt', 'gt') {
@@ -216,9 +227,13 @@
         PasswordNeverExpiresDays        = $PasswordNeverExpiresDays
         IncludeNameProperties           = $IncludeNameProperties
         IncludeName                     = $IncludeName
+        ExcludeNameProperties           = $ExcludeNameProperties
+        ExcludeName                     = $ExcludeName
         IncludeOU                       = $IncludeOU
         ExcludeOUFromOtherRules         = $ExcludeOUFromOtherRules.IsPresent
         ExcludeOU                       = $ExcludeOU
+        IncludeGroup                    = $IncludeGroup
+        ExcludeGroup                    = $ExcludeGroup
         SendToManager                   = [ordered] @{}
 
         ProcessManagersOnly             = $ProcessManagersOnly.IsPresent

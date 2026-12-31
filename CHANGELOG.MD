@@ -1,5 +1,13 @@
 ﻿# PasswordSolution Release History
 
+## Unreleased
+
+**Check your rules before you update.** `New-PasswordConfigurationRule` ignored `IncludeGroup`, `ExcludeGroup` and `ExcludeName`, so those rules applied to more people than they should. This includes `DisableDays`, which could disable accounts that the rule was meant to leave out. Rules written as hashtables were not affected.
+
+### What's changed
+- Fix `IncludeGroup`, `ExcludeGroup` and `ExcludeName` of `New-PasswordConfigurationRule` having no effect
+- `IncludeName` and `ExcludeName` need `IncludeNameProperties` and `ExcludeNameProperties`. Without them the configuration is refused with an error, because `ExcludeName` would leave nobody out
+
 ## 2.2.0 - 2026.12.29
 
 **This update changes who gets email.** I recommend that you run PasswordSolution with `SendToDefaultEmail` first and check the messages with your test recipients.
